@@ -1,8 +1,7 @@
-
 import { useState } from "react";
 import "./FormularioCobro.css";
 
-function FormularioCobro() {
+function FormularioCobro({ total }) {
   // Guarda las opciones seleccionadas para realizar el cobro.
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [tipoComprobante, setTipoComprobante] = useState("FCF");
@@ -15,7 +14,11 @@ function FormularioCobro() {
   return (
     <section className="pos-cobro" aria-labelledby="pos-cobro-titulo">
       <h2 id="pos-cobro-titulo">Cobrar pedido</h2>
-
+      {/* Muestra el importe que pagará el cliente. */}
+      <div className="pos-cobro__total">
+        <span>Total a pagar</span>
+        <strong>${total.toFixed(2)}</strong>
+      </div>
       {/* Permite elegir cómo pagará el cliente. */}
       <label htmlFor="pos-metodo-pago">Método de pago</label>
       <select

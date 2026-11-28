@@ -127,6 +127,12 @@ function POSPage() {
     setPedido([]);
   }
 
+  // Calcula el total visible del pedido a partir de sus productos.
+const totalPedido = pedido.reduce(
+  (total, item) => total + Number(item.precio) * item.cantidad,
+  0,
+);
+
   return (
     <main className="pos-page">
       <header className="pos-page__header">
@@ -216,7 +222,7 @@ function POSPage() {
           onVaciar={vaciarPedido}
         />
 
-        <FormularioCobro />
+        <FormularioCobro total={totalPedido} />
       </div>
     </main>
   );

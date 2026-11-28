@@ -65,3 +65,27 @@
     border-radius: 20px;
   }
 }
+
+/* Destaca el importe total que debe pagar el cliente. */
+.pos-cobro__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid #dccab3;
+  border-bottom: 1px solid #dccab3;
+  color: #4a3326;
+}
+
+.pos-cobro__total span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pos-cobro__total strong {
+  color: #5b1e2d;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 25px;
+  font-weight: 700;
+}
