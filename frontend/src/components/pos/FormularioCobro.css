@@ -89,3 +89,29 @@
   font-size: 25px;
   font-weight: 700;
 }
+
+/* Destaca el mensaje sobre la disponibilidad del cobro. */
+.pos-cobro__estado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 22px;
+  padding: 14px 16px;
+  border: 1px solid #dccab3;
+  border-radius: 14px;
+  background: #faf7f2;
+  color: #4a3326;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Agrega un indicador visual al mensaje. */
+.pos-cobro__estado::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #c76a4a;
+}
