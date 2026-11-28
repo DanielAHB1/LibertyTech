@@ -128,10 +128,16 @@ function POSPage() {
   }
 
   // Calcula el total visible del pedido a partir de sus productos.
-const totalPedido = pedido.reduce(
-  (total, item) => total + Number(item.precio) * item.cantidad,
-  0,
-);
+  const totalPedido = pedido.reduce(
+    (total, item) => total + Number(item.precio) * item.cantidad,
+    0,
+  );
+  // Comprueba si existe una caja abierta y el pedido tiene productos.
+  const cobroDisponible =
+    !estadoCaja.cargando &&
+    !estadoCaja.error &&
+    Boolean(estadoCaja.caja) &&
+    pedido.length > 0;
 
   // Indica si el pedido cumple las condiciones para preparar el cobro.
   let mensajeCobro = "Pedido listo para preparar el cobro.";
@@ -145,7 +151,6 @@ const totalPedido = pedido.reduce(
   } else if (pedido.length === 0) {
     mensajeCobro = "Agrega productos al pedido para continuar.";
   }
-
 
   return (
     <main className="pos-page">
@@ -236,7 +241,11 @@ const totalPedido = pedido.reduce(
           onVaciar={vaciarPedido}
         />
 
-        <FormularioCobro total={totalPedido} mensajeCobro={mensajeCobro}  />
+        <FormularioCobro
+          total={totalPedido}
+          mensajeCobro={mensajeCobro}
+          cobroDisponible={cobroDisponible}
+        />
       </div>
     </main>
   );

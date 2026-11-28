@@ -1,8 +1,7 @@
-
 import { useState } from "react";
 import "./FormularioCobro.css";
 
-function FormularioCobro({ total, mensajeCobro }) {
+function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
   // Guarda las opciones seleccionadas para realizar el cobro.
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [tipoComprobante, setTipoComprobante] = useState("FCF");
@@ -22,8 +21,15 @@ function FormularioCobro({ total, mensajeCobro }) {
         <strong>${total.toFixed(2)}</strong>
       </div>
 
-      {/* Informa si el pedido está listo para continuar con el cobro. */}
-      <p className="pos-cobro__estado" role="status">
+      {/* Diferencia visualmente los pedidos listos de los pendientes. */}
+      <p
+        className={`pos-cobro__estado ${
+          cobroDisponible
+            ? "pos-cobro__estado--listo"
+            : "pos-cobro__estado--pendiente"
+        }`}
+        role="status"
+      >
         {mensajeCobro}
       </p>
 
