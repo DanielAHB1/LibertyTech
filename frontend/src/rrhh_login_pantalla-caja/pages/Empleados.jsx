@@ -55,12 +55,12 @@ export default function Empleados() {
     }
 
     return (
-        <div className="pagina">
+        <div className="o7-pagina">
             <EncabezadoPagina seccion="Recursos humanos" titulo="Empleados" descripcion="Personal registrado por sucursal y puesto.">
-                <Link to="/rrhh/empleados/nuevo" className="btn btn--primario">+ Nuevo empleado</Link>
+                <Link to="/rrhh/empleados/nuevo" className="o7-btn o7-btn--primario">+ Nuevo empleado</Link>
             </EncabezadoPagina>
 
-            <div className="filtros">
+            <div className="o7-filtros">
                 <input type="search" placeholder="Buscar por nombre o DUI" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
                 <select value={filtros.id_sucursal} onChange={(e) => setFiltros({ ...filtros, id_sucursal: e.target.value })}>
                     <option value="">Todas las sucursales</option>
@@ -77,20 +77,20 @@ export default function Empleados() {
                     visibles.length === 0 ? (
                         <Vacio titulo="Sin empleados para mostrar" texto="No hay registros con los filtros seleccionados." />
                     ) : (
-                        <div className="tarjeta tarjeta--tabla">
-                            <table className="tabla">
+                        <div className="o7-tarjeta o7-tarjeta--tabla">
+                            <table className="o7-tabla">
                                 <thead><tr><th>Empleado</th><th>DUI</th><th>Puesto</th><th>Sucursal</th><th className="num">Salario mensual</th><th /></tr></thead>
                                 <tbody>
                                     {visibles.map((e) => (
                                         <tr key={e.id_empleado}>
                                             <td data-label="Empleado"><strong>{e.nombre} {e.apellido}</strong></td>
                                             <td data-label="DUI">{e.dui}</td>
-                                            <td data-label="Puesto"><span className="chip">{e.cargo}</span></td>
+                                            <td data-label="Puesto"><span className="o7-chip">{e.cargo}</span></td>
                                             <td data-label="Sucursal">{e.sucursal || nombreSucursal(e.id_sucursal)}</td>
                                             <td data-label="Salario" className="num">{aDinero(e.salario_mensual)}</td>
-                                            <td className="tabla__acciones">
-                                                <Link to={`/rrhh/empleados/${e.id_empleado}/editar`} className="btn btn--fantasma">Editar</Link>
-                                                <button type="button" className="btn btn--peligro-suave" onClick={() => setPorEliminar(e)}>Eliminar</button>
+                                            <td className="o7-tabla__acciones">
+                                                <Link to={`/rrhh/empleados/${e.id_empleado}/editar`} className="o7-btn o7-btn--fantasma">Editar</Link>
+                                                <button type="button" className="o7-btn o7-btn--peligro-suave" onClick={() => setPorEliminar(e)}>Eliminar</button>
                                             </td>
                                         </tr>
                                     ))}
@@ -100,13 +100,13 @@ export default function Empleados() {
                     )}
 
             {porEliminar && (
-                <div className="modal" role="dialog" aria-modal="true">
-                    <div className="modal__caja">
+                <div className="o7-modal" role="dialog" aria-modal="true">
+                    <div className="o7-modal__caja">
                         <h3>¿Eliminar a {porEliminar.nombre} {porEliminar.apellido}?</h3>
-                        <p className="texto-suave">El registro dejará de aparecer en las planillas futuras.</p>
-                        <div className="fila-acciones">
-                            <button type="button" className="btn btn--secundario" onClick={() => setPorEliminar(null)}>Cancelar</button>
-                            <button type="button" className="btn btn--peligro" onClick={confirmarEliminar}>Eliminar</button>
+                        <p className="o7-texto-suave">El registro dejará de aparecer en las planillas futuras.</p>
+                        <div className="o7-fila-acciones">
+                            <button type="button" className="o7-btn o7-btn--secundario" onClick={() => setPorEliminar(null)}>Cancelar</button>
+                            <button type="button" className="o7-btn o7-btn--peligro" onClick={confirmarEliminar}>Eliminar</button>
                         </div>
                     </div>
                 </div>

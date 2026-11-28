@@ -7,7 +7,7 @@ export default function RutaProtegida({ children, roles }) {
   if (!usuario) return <Navigate to="/login" replace state={{ desde: ubicacion.pathname }} />;
   if (roles && !roles.includes(String(usuario.rol).toUpperCase())) {
     return (
-      <div className="sin-permiso">
+      <div className="o7-sin-permiso">
         <h2>Acceso restringido</h2>
         <p>Tu rol no tiene permiso para ver esta sección.</p>
       </div>

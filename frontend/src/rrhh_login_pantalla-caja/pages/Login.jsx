@@ -44,9 +44,9 @@ export default function Login() {
     }
 
     return (
-        <div className="login">
-            <section className="login__marca">
-                <span className="eyebrow eyebrow--claro">Restaurante de especialidad</span>
+        <div className="o7-login">
+            <section className="o7-login__marca">
+                <span className="o7-eyebrow o7-eyebrow--claro">Restaurante de especialidad</span>
                 <h1>Orígenes <em>SV</em></h1>
                 <p>Sistema de gestión ERP y punto de venta para todas las sucursales.</p>
                 <ul>
@@ -55,21 +55,21 @@ export default function Login() {
                     <li>Recursos humanos y nómina</li>
                 </ul>
             </section>
-            <section className="login__panel">
-                <form className="login__form" onSubmit={enviar} noValidate>
+            <section className="o7-login__panel">
+                <form className="o7-login__form" onSubmit={enviar} noValidate>
                     <h2>Iniciar sesión</h2>
-                    <p className="texto-suave">Ingresa con las credenciales asignadas por administración.</p>
+                    <p className="o7-texto-suave">Ingresa con las credenciales asignadas por administración.</p>
                     <Campo id="usuario" etiqueta="Usuario" error={errores.usuario}>
                         <input id="usuario" name="usuario" autoComplete="username" value={form.usuario} onChange={cambiar} autoFocus />
                     </Campo>
                     <Campo id="clave" etiqueta="Contraseña" error={errores.clave}>
-                        <div className="input-grupo">
+                        <div className="o7-input-grupo">
                             <input id="clave" name="clave" type={verClave ? "text" : "password"} autoComplete="current-password" value={form.clave} onChange={cambiar} />
                             <button type="button" onClick={() => setVerClave(!verClave)}>{verClave ? "Ocultar" : "Ver"}</button>
                         </div>
                     </Campo>
                     <MensajeError texto={errorGeneral} />
-                    <button className="btn btn--primario o7-btn--bloque" disabled={enviando}>
+                    <button className="o7-btn o7-btn--primario o7-btn--bloque" disabled={enviando}>
                         {enviando ? "Verificando..." : "Entrar"}
                     </button>
                 </form>

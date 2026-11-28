@@ -59,39 +59,39 @@ export default function AperturaCaja() {
     }
 
     return (
-        <div className="pagina">
+        <div className="o7-pagina">
             <EncabezadoPagina seccion="Caja" titulo="Apertura de caja"
                 descripcion={`Registra el fondo inicial del turno para ${usuario.sucursal || "tu sucursal"}.`} />
 
             {cargando ? <Cargando texto="Consultando estado de la caja..." /> :
                 errorCarga ? <ErrorCarga texto={errorCarga} onReintentar={cargar} /> :
                     caja ? (
-                        <section className="tarjeta tarjeta--destacada">
-                            <div className="tarjeta__cabecera">
+                        <section className="o7-tarjeta o7-tarjeta--destacada">
+                            <div className="o7-tarjeta__cabecera">
                                 <h2>Caja #{caja.id_caja}</h2>
-                                <span className="chip chip--exito">{caja.estado || "ABIERTA"}</span>
+                                <span className="o7-chip o7-chip--exito">{caja.estado || "ABIERTA"}</span>
                             </div>
-                            <dl className="datos">
+                            <dl className="o7-datos">
                                 <div><dt>Fondo inicial</dt><dd>{aDinero(caja.monto_inicial)}</dd></div>
                                 <div><dt>Hora de apertura</dt><dd>{aFechaHora(caja.hora_apertura)}</dd></div>
                                 <div><dt>Responsable</dt><dd>{caja.cajero || usuario.nombre}</dd></div>
                             </dl>
                             <Aviso tipo="info">Ya hay un turno abierto en esta sucursal. Al terminar el turno realiza el cierre.</Aviso>
-                            <Link to="/caja/cierre" className="btn btn--primario">Ir al cierre de caja</Link>
+                            <Link to="/caja/cierre" className="o7-btn o7-btn--primario">Ir al cierre de caja</Link>
                         </section>
                     ) : (
-                        <form className="tarjeta form-angosto" onSubmit={enviar} noValidate>
+                        <form className="o7-tarjeta o7-form-angosto" onSubmit={enviar} noValidate>
                             <h2>Nuevo turno</h2>
-                            <p className="texto-suave">No hay caja abierta. Cuenta el efectivo del fondo antes de iniciar.</p>
+                            <p className="o7-texto-suave">No hay caja abierta. Cuenta el efectivo del fondo antes de iniciar.</p>
                             <Campo id="monto" etiqueta="Monto inicial (USD)" error={error}>
-                                <div className="input-prefijo">
+                                <div className="o7-input-prefijo">
                                     <span>$</span>
                                     <input id="monto" inputMode="decimal" placeholder="0.00" value={monto}
                                         onChange={(e) => setMonto(e.target.value.replace(",", "."))} />
                                 </div>
                             </Campo>
                             <MensajeError texto={errorServidor} />
-                            <button className="btn btn--primario btn--bloque" disabled={enviando}>
+                            <button className="o7-btn o7-btn--primario o7-btn--bloque" disabled={enviando}>
                                 {enviando ? "Abriendo..." : "Abrir caja"}
                             </button>
                         </form>

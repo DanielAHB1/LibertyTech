@@ -77,15 +77,15 @@ export default function EmpleadoForm() {
         }
     }
 
-    if (cargando) return <div className="pagina"><Cargando texto="Cargando empleado..." /></div>;
-    if (errorCarga) return <div className="pagina"><ErrorCarga texto={errorCarga} /></div>;
+    if (cargando) return <div className="o7-pagina"><Cargando texto="Cargando empleado..." /></div>;
+    if (errorCarga) return <div className="o7-pagina"><ErrorCarga texto={errorCarga} /></div>;
 
     return (
-        <div className="pagina">
+        <div className="o7-pagina">
             <EncabezadoPagina seccion="Recursos humanos" titulo={editando ? "Editar empleado" : "Nuevo empleado"}
                 descripcion="Todos los campos son obligatorios." />
-            <form className="tarjeta form" onSubmit={guardar} noValidate>
-                <div className="form__grid">
+            <form className="o7-tarjeta form" onSubmit={guardar} noValidate>
+                <div className="o7-form__grid">
                     <Campo id="nombre" etiqueta="Nombres" error={errores.nombre}>
                         <input id="nombre" name="nombre" value={form.nombre} onChange={cambiar} maxLength={100} />
                     </Campo>
@@ -108,15 +108,15 @@ export default function EmpleadoForm() {
                         </select>
                     </Campo>
                     <Campo id="salario_mensual" etiqueta="Salario mensual (USD)" error={errores.salario_mensual}>
-                        <div className="input-prefijo"><span>$</span>
+                        <div className="o7-input-prefijo"><span>$</span>
                             <input id="salario_mensual" name="salario_mensual" inputMode="decimal" value={form.salario_mensual}
                                 onChange={cambiar} placeholder="0.00" /></div>
                     </Campo>
                 </div>
                 <MensajeError texto={errorServidor} />
-                <div className="fila-acciones">
-                    <Link to="/rrhh/empleados" className="btn btn--secundario">Cancelar</Link>
-                    <button className="btn btn--primario" disabled={guardando}>{guardando ? "Guardando..." : "Guardar"}</button>
+                <div className="o7-fila-acciones">
+                    <Link to="/rrhh/empleados" className="o7-btn o7-btn--secundario">Cancelar</Link>
+                    <button className="o7-btn o7-btn--primario" disabled={guardando}>{guardando ? "Guardando..." : "Guardar"}</button>
                 </div>
             </form>
         </div>

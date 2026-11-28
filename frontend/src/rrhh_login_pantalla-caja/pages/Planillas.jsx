@@ -68,18 +68,18 @@ export default function Planillas() {
     }
 
     return (
-        <div className="pagina">
+        <div className="o7-pagina">
             <EncabezadoPagina seccion="Nómina" titulo="Planillas quincenales"
                 descripcion="Los descuentos de ISSS (3 %), AFP (7.25 %) e ISR los calcula el servidor según tablas vigentes.">
-                <button type="button" className="btn btn--primario" onClick={() => setMostrarForm(!mostrarForm)}>
+                <button type="button" className="o7-btn o7-btn--primario" onClick={() => setMostrarForm(!mostrarForm)}>
                     {mostrarForm ? "Cancelar" : "+ Generar planilla"}
                 </button>
             </EncabezadoPagina>
 
             {mostrarForm && (
-                <form className="tarjeta tarjeta--destacada form" onSubmit={generar} noValidate>
+                <form className="o7-tarjeta o7-tarjeta--destacada form" onSubmit={generar} noValidate>
                     <h2>Nuevo período</h2>
-                    <div className="form__grid form__grid--4">
+                    <div className="o7-form__grid form__grid--4">
                         <Campo id="p_suc" etiqueta="Sucursal" error={errores.id_sucursal}>
                             <select id="p_suc" name="id_sucursal" value={form.id_sucursal} onChange={cambiar}>
                                 <option value="">Selecciona...</option>
@@ -97,13 +97,13 @@ export default function Planillas() {
                         </Campo>
                     </div>
                     <MensajeError texto={errorServidor} />
-                    <div className="fila-acciones">
-                        <button className="btn btn--primario" disabled={generando}>{generando ? "Generando..." : "Generar planilla"}</button>
+                    <div className="o7-fila-acciones">
+                        <button className="o7-btn o7-btn--primario" disabled={generando}>{generando ? "Generando..." : "Generar planilla"}</button>
                     </div>
                 </form>
             )}
 
-            <div className="filtros">
+            <div className="o7-filtros">
                 <select value={filtroSucursal} onChange={(e) => setFiltroSucursal(e.target.value)}>
                     <option value="">Todas las sucursales</option>
                     {sucursales.map((s) => <option key={s.id_sucursal} value={s.id_sucursal}>{s.nombre}</option>)}
@@ -115,8 +115,8 @@ export default function Planillas() {
                     planillas.length === 0 ? (
                         <Vacio titulo="Aún no hay planillas" texto="Genera el primer período quincenal para ver los pagos." />
                     ) : (
-                        <div className="tarjeta tarjeta--tabla">
-                            <table className="tabla">
+                        <div className="o7-tarjeta o7-tarjeta--tabla">
+                            <table className="o7-tabla">
                                 <thead><tr><th>N.º</th><th>Sucursal</th><th>Período</th><th>Fecha de pago</th><th className="num">Total</th><th /></tr></thead>
                                 <tbody>
                                     {planillas.map((p) => (
@@ -126,8 +126,8 @@ export default function Planillas() {
                                             <td data-label="Período">{aFecha(p.periodo_inicio)} – {aFecha(p.periodo_fin)}</td>
                                             <td data-label="Pago">{aFecha(p.fecha_pago)}</td>
                                             <td data-label="Total" className="num"><strong>{aDinero(p.total)}</strong></td>
-                                            <td className="tabla__acciones">
-                                                <Link to={`/rrhh/planillas/${p.id_planilla}`} className="btn btn--fantasma">Ver pagos</Link>
+                                            <td className="o7-tabla__acciones">
+                                                <Link to={`/rrhh/planillas/${p.id_planilla}`} className="o7-btn o7-btn--fantasma">Ver pagos</Link>
                                             </td>
                                         </tr>
                                     ))}

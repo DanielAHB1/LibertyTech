@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import InventarioPage from './pages/InventarioPage';
-import routes from './rrhh_login_pantalla-caja/routes';
+import RRHH from './rrhh_login_pantalla-caja/RRHH';
 
 function App() {
   return (
@@ -9,7 +9,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/inventario" replace />} />
         <Route path="/inventario" element={<InventarioPage />} />
-        <Route path="/*" element={<routes />} />
+        <Route path="/*" element={<RRHH />} />
       </Routes>
     </BrowserRouter>
   );

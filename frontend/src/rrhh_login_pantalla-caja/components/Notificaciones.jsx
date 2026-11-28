@@ -29,10 +29,10 @@ export function NotificacionesProvider({ children }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">
+      <div className="o7-toasts" role="status" aria-live="polite">
         {lista.map((n) => (
-          <div key={n.id} className={`toast toast--${n.tipo}`}>
-            <span className="toast__icono">{ICONOS[n.tipo]}</span>
+          <div key={n.id} className={`o7-toast o7-toast--${n.tipo}`}>
+            <span className="o7-toast__icono">{ICONOS[n.tipo]}</span>
             <p>{n.texto}</p>
             <button type="button" aria-label="Cerrar" onClick={() => quitar(n.id)}>×</button>
           </div>
@@ -50,12 +50,12 @@ export function useNotificaciones() {
 
 export function MensajeError({ texto }) {
   if (!texto) return null;
-  return <p className="error-linea" role="alert">{texto}</p>;
+  return <p className="o7-error-linea" role="alert">{texto}</p>;
 }
 
 export function Aviso({ tipo = "info", titulo, children }) {
   return (
-    <div className={`aviso aviso--${tipo}`}>
+    <div className={`o7-aviso o7-aviso--${tipo}`}>
       {titulo && <strong>{titulo}</strong>}
       <div>{children}</div>
     </div>

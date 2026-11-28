@@ -13,7 +13,7 @@ import Planillas from "./pages/Planillas.jsx";
 import PlanillaDetalle from "./pages/PlanillaDetalle.jsx";
 import Boleta from "./pages/Boleta.jsx";
 
-export default function routes() {
+export default function RRHH() {
     return (
         <NotificacionesProvider>
             <SesionProvider>
