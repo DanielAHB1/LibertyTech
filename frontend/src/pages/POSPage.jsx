@@ -133,6 +133,20 @@ const totalPedido = pedido.reduce(
   0,
 );
 
+  // Indica si el pedido cumple las condiciones para preparar el cobro.
+  let mensajeCobro = "Pedido listo para preparar el cobro.";
+
+  if (estadoCaja.cargando) {
+    mensajeCobro = "Verificando el estado de la caja...";
+  } else if (estadoCaja.error) {
+    mensajeCobro = "No se pudo verificar la caja.";
+  } else if (!estadoCaja.caja) {
+    mensajeCobro = "No hay una caja abierta para realizar ventas.";
+  } else if (pedido.length === 0) {
+    mensajeCobro = "Agrega productos al pedido para continuar.";
+  }
+
+
   return (
     <main className="pos-page">
       <header className="pos-page__header">
@@ -222,7 +236,7 @@ const totalPedido = pedido.reduce(
           onVaciar={vaciarPedido}
         />
 
-        <FormularioCobro total={totalPedido} />
+        <FormularioCobro total={totalPedido} mensajeCobro={mensajeCobro}  />
       </div>
     </main>
   );
