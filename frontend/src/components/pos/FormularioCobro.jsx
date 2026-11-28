@@ -87,6 +87,21 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
           />
         </div>
       )}
+
+      {/* Mantiene el registro deshabilitado hasta completar la integración. */}
+      <button
+        type="button"
+        className="pos-cobro__confirmar"
+        disabled
+        aria-describedby="pos-cobro-aviso"
+      >
+        Confirmar cobro
+      </button>
+
+      <p id="pos-cobro-aviso" className="pos-cobro__aviso">
+        El registro de ventas estará disponible cuando se complete la
+        integración con el inventario.
+      </p>
     </section>
   );
 }
