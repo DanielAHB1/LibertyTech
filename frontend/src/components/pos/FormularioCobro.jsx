@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import "./FormularioCobro.css";
 
 function FormularioCobro() {
   // Guarda las opciones seleccionadas para realizar el cobro.
