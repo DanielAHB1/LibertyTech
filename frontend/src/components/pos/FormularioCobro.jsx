@@ -1,27 +1,56 @@
+
 import { useState } from "react";
 import "./FormularioCobro.css";
 
 function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
-  // Guarda las opciones seleccionadas para realizar el cobro.
+  // Guarda las opciones seleccionadas para el cobro.
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [tipoComprobante, setTipoComprobante] = useState("FCF");
 
-  // Guarda los datos del cliente cuando solicita CCF.
+  // Guarda los datos fiscales necesarios para CCF.
   const [nombreCliente, setNombreCliente] = useState("");
   const [nit, setNit] = useState("");
   const [nrc, setNrc] = useState("");
+
+  // Guarda la revisión realizada por el cajero.
+  const [revision, setRevision] = useState(null);
+
+  // Identifica los datos actuales para invalidar revisiones anteriores.
+  const firmaActual = JSON.stringify([
+    total,
+    metodoPago,
+    tipoComprobante,
+    nombreCliente.trim(),
+    nit.trim(),
+    nrc.trim(),
+    cobroDisponible,
+  ]);
+
+  const revisionVigente =
+    revision === firmaActual && cobroDisponible;
+
+  // Revisa los datos sin registrar la venta en el backend.
+  function revisarCobro(evento) {
+    evento.preventDefault();
+
+    if (!cobroDisponible) {
+      return;
+    }
+
+    setRevision(firmaActual);
+  }
 
   return (
     <section className="pos-cobro" aria-labelledby="pos-cobro-titulo">
       <h2 id="pos-cobro-titulo">Cobrar pedido</h2>
 
-      {/* Muestra el importe que pagará el cliente. */}
+      {/* Muestra el total del pedido con IVA incluido. */}
       <div className="pos-cobro__total">
         <span>Total a pagar</span>
         <strong>${total.toFixed(2)}</strong>
       </div>
 
-      {/* Diferencia visualmente los pedidos listos de los pendientes. */}
+      {/* Informa si el pedido cumple las condiciones de cobro. */}
       <p
         className={`pos-cobro__estado ${
           cobroDisponible
@@ -33,62 +62,114 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
         {mensajeCobro}
       </p>
 
-      {/* Permite elegir cómo pagará el cliente. */}
-      <label htmlFor="pos-metodo-pago">Método de pago</label>
-      <select
-        id="pos-metodo-pago"
-        value={metodoPago}
-        onChange={(evento) => setMetodoPago(evento.target.value)}
-      >
-        <option value="EFECTIVO">Efectivo</option>
-        <option value="TARJETA">Tarjeta</option>
-        <option value="BITCOIN">Bitcoin / Chivo</option>
-      </select>
+      <form className="pos-cobro__form" onSubmit={revisarCobro}>
+        {/* Permite seleccionar el método de pago. */}
+        <label htmlFor="pos-metodo-pago">Método de pago</label>
+        <select
+          id="pos-metodo-pago"
+          value={metodoPago}
+          onChange={(evento) => setMetodoPago(evento.target.value)}
+        >
+          <option value="EFECTIVO">Efectivo</option>
+          <option value="TARJETA">Tarjeta</option>
+          <option value="BITCOIN">Bitcoin / Chivo</option>
+        </select>
 
-      {/* Selecciona el tipo de comprobante de la venta. */}
-      <label htmlFor="pos-tipo-comprobante">Tipo de comprobante</label>
-      <select
-        id="pos-tipo-comprobante"
-        value={tipoComprobante}
-        onChange={(evento) => setTipoComprobante(evento.target.value)}
-      >
-        <option value="FCF">Factura de Consumidor Final</option>
-        <option value="CCF">Comprobante de Crédito Fiscal</option>
-      </select>
+        {/* Permite seleccionar el tipo de comprobante. */}
+        <label htmlFor="pos-tipo-comprobante">
+          Tipo de comprobante
+        </label>
+        <select
+          id="pos-tipo-comprobante"
+          value={tipoComprobante}
+          onChange={(evento) => setTipoComprobante(evento.target.value)}
+        >
+          <option value="FCF">Factura de Consumidor Final</option>
+          <option value="CCF">Comprobante de Crédito Fiscal</option>
+        </select>
 
-      {/* Solicita los datos fiscales únicamente cuando se elige CCF. */}
-      {tipoComprobante === "CCF" && (
-        <div className="pos-cobro__cliente">
-          <label htmlFor="pos-nombre-cliente">Nombre del cliente</label>
-          <input
-            id="pos-nombre-cliente"
-            type="text"
-            value={nombreCliente}
-            onChange={(evento) => setNombreCliente(evento.target.value)}
-            required
-          />
+        {/* Solicita los datos fiscales únicamente para CCF. */}
+        {tipoComprobante === "CCF" && (
+          <div className="pos-cobro__cliente">
+            <label htmlFor="pos-nombre-cliente">
+              Nombre del cliente
+            </label>
+            <input
+              id="pos-nombre-cliente"
+              type="text"
+              value={nombreCliente}
+              onChange={(evento) => setNombreCliente(evento.target.value)}
+              required
+            />
 
-          <label htmlFor="pos-nit">NIT</label>
-          <input
-            id="pos-nit"
-            type="text"
-            value={nit}
-            onChange={(evento) => setNit(evento.target.value)}
-            required
-          />
+            <label htmlFor="pos-nit">NIT</label>
+            <input
+              id="pos-nit"
+              type="text"
+              value={nit}
+              onChange={(evento) => setNit(evento.target.value)}
+              required
+            />
 
-          <label htmlFor="pos-nrc">NRC</label>
-          <input
-            id="pos-nrc"
-            type="text"
-            value={nrc}
-            onChange={(evento) => setNrc(evento.target.value)}
-            required
-          />
+            <label htmlFor="pos-nrc">NRC</label>
+            <input
+              id="pos-nrc"
+              type="text"
+              value={nrc}
+              onChange={(evento) => setNrc(evento.target.value)}
+              required
+            />
+          </div>
+        )}
+
+        {/* Revisa el pedido sin enviar datos al backend. */}
+        <button
+          type="submit"
+          className="pos-cobro__revisar"
+          disabled={!cobroDisponible}
+        >
+          Revisar datos del cobro
+        </button>
+      </form>
+
+      {/* Presenta el resumen de los datos revisados. */}
+      {revisionVigente && (
+        <div className="pos-cobro__revision" role="status">
+          <strong>Datos revisados correctamente</strong>
+
+          <p>
+            Método de pago:{" "}
+            {metodoPago === "EFECTIVO"
+              ? "Efectivo"
+              : metodoPago === "TARJETA"
+                ? "Tarjeta"
+                : "Bitcoin / Chivo"}
+          </p>
+
+          <p>
+            Comprobante:{" "}
+            {tipoComprobante === "FCF"
+              ? "Factura de Consumidor Final"
+              : "Comprobante de Crédito Fiscal"}
+          </p>
+
+          {tipoComprobante === "CCF" && (
+            <>
+              <p>Cliente: {nombreCliente.trim()}</p>
+              <p>NIT: {nit.trim()}</p>
+              <p>NRC: {nrc.trim()}</p>
+            </>
+          )}
+
+          <p>Total revisado: ${total.toFixed(2)}</p>
+
+          <small>
+            Esta revisión no registra una venta ni modifica el inventario.
+          </small>
         </div>
       )}
 
-      {/* Mantiene el registro deshabilitado hasta completar la integración. */}
+      {/* El registro permanece bloqueado hasta verificar el backend. */}
       <button
         type="button"
         className="pos-cobro__confirmar"
@@ -99,8 +180,8 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
       </button>
 
       <p id="pos-cobro-aviso" className="pos-cobro__aviso">
-        El registro de ventas estará disponible cuando se complete la
-        integración con el inventario.
+        El registro de ventas estará disponible cuando se complete
+        y verifique la integración con el inventario.
       </p>
     </section>
   );
