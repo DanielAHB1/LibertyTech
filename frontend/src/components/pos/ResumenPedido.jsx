@@ -70,7 +70,7 @@ function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
       )}
 
       <div className="pos-pedido__total">
-        <span>Subtotal de productos</span>
+        <span>Total del pedido (IVA incluido)</span>
         <strong>${subtotal.toFixed(2)}</strong>
       </div>
 
