@@ -1,8 +1,12 @@
-
 import { useState } from "react";
 import "./FormularioCobro.css";
 
-function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
+function FormularioCobro({
+  pedido,
+  total,
+  mensajeCobro,
+  cobroDisponible,
+}) {
   // Guarda las opciones seleccionadas para el cobro.
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [tipoComprobante, setTipoComprobante] = useState("FCF");
@@ -12,11 +16,20 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
   const [nit, setNit] = useState("");
   const [nrc, setNrc] = useState("");
 
-  // Guarda la revisión realizada por el cajero.
+  // Guarda la última revisión realizada por el cajero.
   const [revision, setRevision] = useState(null);
 
-  // Identifica los datos actuales para invalidar revisiones anteriores.
+  // Identifica productos, cantidades y precios del pedido actual.
+  const detallePedido = pedido.map((item) => [
+    item.id_producto,
+    item.nombre,
+    item.cantidad,
+    Math.round(Number(item.precio) * 100),
+  ]);
+
+  // Invalida la revisión cuando cambia cualquier dato del cobro.
   const firmaActual = JSON.stringify([
+    detallePedido,
     total,
     metodoPago,
     tipoComprobante,
@@ -29,7 +42,7 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
   const revisionVigente =
     revision === firmaActual && cobroDisponible;
 
-  // Revisa los datos sin registrar la venta en el backend.
+  // Revisa los datos sin registrar una venta en el backend.
   function revisarCobro(evento) {
     evento.preventDefault();
 
@@ -41,16 +54,17 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
   }
 
   return (
-    <section className="pos-cobro" aria-labelledby="pos-cobro-titulo">
+    <section
+      className="pos-cobro"
+      aria-labelledby="pos-cobro-titulo"
+    >
       <h2 id="pos-cobro-titulo">Cobrar pedido</h2>
 
-      {/* Muestra el total del pedido con IVA incluido. */}
       <div className="pos-cobro__total">
         <span>Total a pagar</span>
         <strong>${total.toFixed(2)}</strong>
       </div>
 
-      {/* Informa si el pedido cumple las condiciones de cobro. */}
       <p
         className={`pos-cobro__estado ${
           cobroDisponible
@@ -62,33 +76,43 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
         {mensajeCobro}
       </p>
 
-      <form className="pos-cobro__form" onSubmit={revisarCobro}>
-        {/* Permite seleccionar el método de pago. */}
-        <label htmlFor="pos-metodo-pago">Método de pago</label>
+      <form
+        className="pos-cobro__form"
+        onSubmit={revisarCobro}
+      >
+        <label htmlFor="pos-metodo-pago">
+          Método de pago
+        </label>
         <select
           id="pos-metodo-pago"
           value={metodoPago}
-          onChange={(evento) => setMetodoPago(evento.target.value)}
+          onChange={(evento) =>
+            setMetodoPago(evento.target.value)
+          }
         >
           <option value="EFECTIVO">Efectivo</option>
           <option value="TARJETA">Tarjeta</option>
           <option value="BITCOIN">Bitcoin / Chivo</option>
         </select>
 
-        {/* Permite seleccionar el tipo de comprobante. */}
         <label htmlFor="pos-tipo-comprobante">
           Tipo de comprobante
         </label>
         <select
           id="pos-tipo-comprobante"
           value={tipoComprobante}
-          onChange={(evento) => setTipoComprobante(evento.target.value)}
+          onChange={(evento) =>
+            setTipoComprobante(evento.target.value)
+          }
         >
-          <option value="FCF">Factura de Consumidor Final</option>
-          <option value="CCF">Comprobante de Crédito Fiscal</option>
+          <option value="FCF">
+            Factura de Consumidor Final
+          </option>
+          <option value="CCF">
+            Comprobante de Crédito Fiscal
+          </option>
         </select>
 
-        {/* Solicita los datos fiscales únicamente para CCF. */}
         {tipoComprobante === "CCF" && (
           <div className="pos-cobro__cliente">
             <label htmlFor="pos-nombre-cliente">
@@ -98,7 +122,9 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
               id="pos-nombre-cliente"
               type="text"
               value={nombreCliente}
-              onChange={(evento) => setNombreCliente(evento.target.value)}
+              onChange={(evento) =>
+                setNombreCliente(evento.target.value)
+              }
               required
             />
 
@@ -122,7 +148,6 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
           </div>
         )}
 
-        {/* Revisa el pedido sin enviar datos al backend. */}
         <button
           type="submit"
           className="pos-cobro__revisar"
@@ -132,7 +157,7 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
         </button>
       </form>
 
-      {/* Presenta el resumen de los datos revisados. */}
+      {/* Solo muestra la revisión si el pedido no ha cambiado. */}
       {revisionVigente && (
         <div className="pos-cobro__revision" role="status">
           <strong>Datos revisados correctamente</strong>
@@ -161,15 +186,17 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
             </>
           )}
 
+          <p>Productos revisados: {pedido.length}</p>
           <p>Total revisado: ${total.toFixed(2)}</p>
 
           <small>
-            Esta revisión no registra una venta ni modifica el inventario.
+            Esta revisión no registra una venta ni modifica
+            el inventario.
           </small>
         </div>
       )}
 
-      {/* El registro permanece bloqueado hasta verificar el backend. */}
+      {/* El registro sigue bloqueado hasta verificar el backend. */}
       <button
         type="button"
         className="pos-cobro__confirmar"
@@ -179,9 +206,12 @@ function FormularioCobro({ total, mensajeCobro, cobroDisponible }) {
         Confirmar cobro
       </button>
 
-      <p id="pos-cobro-aviso" className="pos-cobro__aviso">
-        El registro de ventas estará disponible cuando se complete
-        y verifique la integración con el inventario.
+      <p
+        id="pos-cobro-aviso"
+        className="pos-cobro__aviso"
+      >
+        El registro de ventas estará disponible cuando se
+        complete y verifique la integración con el inventario.
       </p>
     </section>
   );

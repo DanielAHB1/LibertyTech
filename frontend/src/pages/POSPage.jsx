@@ -3,8 +3,8 @@ import { posService } from "../services/posService";
 import ProductoCard from "../components/pos/ProductoCard";
 import ResumenPedido from "../components/pos/ResumenPedido";
 import DetalleProducto from "../components/pos/DetalleProducto";
-import "./POSPage.css";
 import FormularioCobro from "../components/pos/FormularioCobro";
+import "./POSPage.css";
 
 function POSPage() {
   // Guarda los productos y el estado de la consulta.
@@ -12,10 +12,8 @@ function POSPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
-  // Guarda el producto que selecciona el cajero.
+  // Guarda el producto seleccionado y el pedido actual.
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
-
-  // Guarda los productos y cantidades del pedido actual.
   const [pedido, setPedido] = useState([]);
 
   // Guarda el resultado de la consulta de caja.
@@ -25,7 +23,7 @@ function POSPage() {
     error: "",
   });
 
-  // Carga los productos de la sucursal cuando se abre el POS.
+  // Carga el catálogo de la sucursal.
   useEffect(() => {
     let activo = true;
 
@@ -54,7 +52,7 @@ function POSPage() {
     };
   }, []);
 
-  // Consulta la caja abierta de la sucursal al iniciar el POS.
+  // Consulta la caja abierta al iniciar el POS.
   useEffect(() => {
     let activo = true;
 
@@ -83,7 +81,7 @@ function POSPage() {
     };
   }, []);
 
-  // Agrega un producto o aumenta su cantidad si ya existe.
+  // Agrega un producto o aumenta su cantidad.
   function agregarAlPedido(producto, cantidad) {
     setPedido((actual) => {
       const existente = actual.find(
@@ -104,14 +102,14 @@ function POSPage() {
     setProductoSeleccionado(null);
   }
 
-  // Elimina un producto del pedido sin modificar los demás.
+  // Retira un producto completo del pedido.
   function eliminarDelPedido(idProducto) {
     setPedido((actual) =>
       actual.filter((item) => item.id_producto !== idProducto),
     );
   }
 
-  // Aumenta o disminuye unidades sin permitir cantidades menores que uno.
+  // Cambia unidades sin permitir cantidades menores que uno.
   function cambiarCantidadPedido(idProducto, cambio) {
     setPedido((actual) =>
       actual.map((item) =>
@@ -122,24 +120,24 @@ function POSPage() {
     );
   }
 
-  // Limpia todos los productos del pedido actual.
+  // Vacía el pedido actual.
   function vaciarPedido() {
     setPedido([]);
   }
 
-  // Calcula el total visible del pedido a partir de sus productos.
+  // Calcula el importe del pedido con IVA incluido.
   const totalPedido = pedido.reduce(
     (total, item) => total + Number(item.precio) * item.cantidad,
     0,
   );
-  // Comprueba si existe una caja abierta y el pedido tiene productos.
+
+  // Exige una caja abierta y al menos un producto.
   const cobroDisponible =
     !estadoCaja.cargando &&
     !estadoCaja.error &&
     Boolean(estadoCaja.caja) &&
     pedido.length > 0;
 
-  // Indica si el pedido cumple las condiciones para preparar el cobro.
   let mensajeCobro = "Pedido listo para preparar el cobro.";
 
   if (estadoCaja.cargando) {
@@ -162,13 +160,17 @@ function POSPage() {
           Selecciona los productos para comenzar una venta.
         </p>
 
-        {/* Muestra el estado de la caja consultado desde el backend. */}
         {estadoCaja.cargando && (
-          <p className="pos-page__caja">Consultando estado de caja...</p>
+          <p className="pos-page__caja">
+            Consultando estado de caja...
+          </p>
         )}
 
         {estadoCaja.error && (
-          <p className="pos-page__caja pos-page__caja--error" role="alert">
+          <p
+            className="pos-page__caja pos-page__caja--error"
+            role="alert"
+          >
             Error al consultar caja: {estadoCaja.error}
           </p>
         )}
@@ -191,16 +193,20 @@ function POSPage() {
       <section className="pos-catalogo">
         <h2>Productos disponibles</h2>
 
-        {/* Muestra las unidades agregadas al pedido. */}
         <p>
           Unidades en el pedido:{" "}
-          {pedido.reduce((total, item) => total + item.cantidad, 0)}
+          {pedido.reduce(
+            (total, item) => total + item.cantidad,
+            0,
+          )}
         </p>
 
         {cargando && <p>Cargando productos...</p>}
 
         {error && (
-          <p role="alert">No se pudieron cargar los productos: {error}</p>
+          <p role="alert">
+            No se pudieron cargar los productos: {error}
+          </p>
         )}
 
         {!cargando && !error && productos.length === 0 && (
@@ -210,17 +216,17 @@ function POSPage() {
         {!cargando && !error && (
           <>
             <div className="pos-productos">
-              {/* Crea una tarjeta por cada producto recibido del backend. */}
               {productos.map((producto) => (
                 <ProductoCard
                   key={producto.id_producto}
                   producto={producto}
-                  onSeleccionar={() => setProductoSeleccionado(producto)}
+                  onSeleccionar={() =>
+                    setProductoSeleccionado(producto)
+                  }
                 />
               ))}
             </div>
 
-            {/* Abre los detalles del producto seleccionado. */}
             {productoSeleccionado && (
               <DetalleProducto
                 producto={productoSeleccionado}
@@ -232,7 +238,6 @@ function POSPage() {
         )}
       </section>
 
-      {/* Agrupa el resumen del pedido y las opciones de cobro. */}
       <div className="pos-venta">
         <ResumenPedido
           pedido={pedido}
@@ -241,7 +246,9 @@ function POSPage() {
           onVaciar={vaciarPedido}
         />
 
+        {/* Comparte el carrito para validar la revisión completa. */}
         <FormularioCobro
+          pedido={pedido}
           total={totalPedido}
           mensajeCobro={mensajeCobro}
           cobroDisponible={cobroDisponible}
