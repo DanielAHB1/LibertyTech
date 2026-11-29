@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSesion } from "../rrhh_login_pantalla-caja/context/SesionContext.jsx";
 import { posService } from "../services/posService";
 import ProductoCard from "../components/pos/ProductoCard";
 import ResumenPedido from "../components/pos/ResumenPedido";
@@ -6,30 +7,28 @@ import DetalleProducto from "../components/pos/DetalleProducto";
 import FormularioCobro from "../components/pos/FormularioCobro";
 import "./POSPage.css";
 
-function POSPage() {
-  // Guarda los productos y el estado de la consulta.
+// Mantiene separados los pedidos de cada sucursal.
+function POSContenido({ idSucursal }) {
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
-  // Guarda el producto seleccionado y el pedido actual.
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
   const [pedido, setPedido] = useState([]);
 
-  // Guarda el resultado de la consulta de caja.
   const [estadoCaja, setEstadoCaja] = useState({
     caja: null,
     cargando: true,
     error: "",
   });
 
-  // Carga el catálogo de la sucursal.
+  // Consulta el catálogo correspondiente a la sucursal.
   useEffect(() => {
     let activo = true;
 
     async function cargarProductos() {
       try {
-        const datos = await posService.obtenerProductos(1);
+        const datos = await posService.obtenerProductos(idSucursal);
 
         if (activo) {
           setProductos(datos);
@@ -50,18 +49,22 @@ function POSPage() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [idSucursal]);
 
-  // Consulta la caja abierta al iniciar el POS.
+  // Verifica la caja abierta de la misma sucursal.
   useEffect(() => {
     let activo = true;
 
     async function cargarCaja() {
       try {
-        const caja = await posService.obtenerCajaActiva(1);
+        const caja = await posService.obtenerCajaActiva(idSucursal);
 
         if (activo) {
-          setEstadoCaja({ caja, cargando: false, error: "" });
+          setEstadoCaja({
+            caja,
+            cargando: false,
+            error: "",
+          });
         }
       } catch (err) {
         if (activo) {
@@ -79,9 +82,9 @@ function POSPage() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [idSucursal]);
 
-  // Agrega un producto o aumenta su cantidad.
+  // Agrega productos al pedido sin duplicar sus líneas.
   function agregarAlPedido(producto, cantidad) {
     setPedido((actual) => {
       const existente = actual.find(
@@ -91,7 +94,10 @@ function POSPage() {
       if (existente) {
         return actual.map((item) =>
           item.id_producto === producto.id_producto
-            ? { ...item, cantidad: item.cantidad + cantidad }
+            ? {
+                ...item,
+                cantidad: item.cantidad + cantidad,
+              }
             : item,
         );
       }
@@ -102,36 +108,39 @@ function POSPage() {
     setProductoSeleccionado(null);
   }
 
-  // Retira un producto completo del pedido.
   function eliminarDelPedido(idProducto) {
     setPedido((actual) =>
       actual.filter((item) => item.id_producto !== idProducto),
     );
   }
 
-  // Cambia unidades sin permitir cantidades menores que uno.
+  // Permite modificar cantidades sin bajar de una unidad.
   function cambiarCantidadPedido(idProducto, cambio) {
     setPedido((actual) =>
       actual.map((item) =>
         item.id_producto === idProducto
-          ? { ...item, cantidad: Math.max(1, item.cantidad + cambio) }
+          ? {
+              ...item,
+              cantidad: Math.max(1, item.cantidad + cambio),
+            }
           : item,
       ),
     );
   }
 
-  // Vacía el pedido actual.
   function vaciarPedido() {
     setPedido([]);
   }
 
-  // Calcula el importe del pedido con IVA incluido.
-  const totalPedido = pedido.reduce(
-    (total, item) => total + Number(item.precio) * item.cantidad,
+  // Usa centavos para coincidir con el resumen del pedido.
+  const totalCentavos = pedido.reduce(
+    (total, item) =>
+      total + Math.round(Number(item.precio) * 100) * item.cantidad,
     0,
   );
 
-  // Exige una caja abierta y al menos un producto.
+  const totalPedido = totalCentavos / 100;
+
   const cobroDisponible =
     !estadoCaja.cargando &&
     !estadoCaja.error &&
@@ -157,7 +166,8 @@ function POSPage() {
         <h1 className="pos-page__title">Punto de venta</h1>
 
         <p className="pos-page__description">
-          Selecciona los productos para comenzar una venta.
+          Sucursal #{idSucursal}. Selecciona los productos
+          para comenzar una venta.
         </p>
 
         {estadoCaja.cargando && (
@@ -246,7 +256,6 @@ function POSPage() {
           onVaciar={vaciarPedido}
         />
 
-        {/* Comparte el carrito para validar la revisión completa. */}
         <FormularioCobro
           pedido={pedido}
           total={totalPedido}
@@ -258,4 +267,31 @@ function POSPage() {
   );
 }
 
-export default POSPage;
+export default function POSPage() {
+  const { usuario } = useSesion();
+
+  // Obtiene la sucursal del usuario, sin asumir que es la 1.
+  const idSucursal = Number(usuario?.id_sucursal);
+
+  if (!Number.isInteger(idSucursal) || idSucursal <= 0) {
+    return (
+      <main className="pos-page">
+        <header className="pos-page__header">
+          <h1 className="pos-page__title">Punto de venta</h1>
+          <p role="alert">
+            Tu usuario no tiene una sucursal válida asignada.
+            Contacta al encargado de autenticación.
+          </p>
+        </header>
+      </main>
+    );
+  }
+
+  // Si cambia la sucursal, se reinicia el pedido anterior.
+  return (
+    <POSContenido
+      key={idSucursal}
+      idSucursal={idSucursal}
+    />
+  );
+}
