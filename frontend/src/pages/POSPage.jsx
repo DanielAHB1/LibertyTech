@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSesion } from "../rrhh_login_pantalla-caja/context/SesionContext.jsx";
 import { posService } from "../services/posService";
 import ProductoCard from "../components/pos/ProductoCard";
 import ResumenPedido from "../components/pos/ResumenPedido";
 import DetalleProducto from "../components/pos/DetalleProducto";
 import FormularioCobro from "../components/pos/FormularioCobro";
+import ComprobanteVenta from "../components/pos/ComprobanteVenta";
 import "./POSPage.css";
 
-// Mantiene separados los pedidos de cada sucursal.
-function POSContenido({ idSucursal }) {
+// Se activará después de probar Login, ventas e inventario.
+const REGISTRO_VENTAS_HABILITADO = false;
+
+function POSContenido({ idSucursal, idEmpleado }) {
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -22,25 +25,25 @@ function POSContenido({ idSucursal }) {
     error: "",
   });
 
-  // Consulta el catálogo correspondiente a la sucursal.
+  // Controla el resultado de registrar una venta.
+  const [procesandoVenta, setProcesandoVenta] = useState(false);
+  const [errorVenta, setErrorVenta] = useState("");
+  const [ventaRegistrada, setVentaRegistrada] = useState(null);
+
+  // Evita dos solicitudes simultáneas desde el mismo POS.
+  const envioEnCurso = useRef(false);
+
   useEffect(() => {
     let activo = true;
 
     async function cargarProductos() {
       try {
         const datos = await posService.obtenerProductos(idSucursal);
-
-        if (activo) {
-          setProductos(datos);
-        }
+        if (activo) setProductos(datos);
       } catch (err) {
-        if (activo) {
-          setError(err.message);
-        }
+        if (activo) setError(err.message);
       } finally {
-        if (activo) {
-          setCargando(false);
-        }
+        if (activo) setCargando(false);
       }
     }
 
@@ -51,7 +54,6 @@ function POSContenido({ idSucursal }) {
     };
   }, [idSucursal]);
 
-  // Verifica la caja abierta de la misma sucursal.
   useEffect(() => {
     let activo = true;
 
@@ -60,11 +62,7 @@ function POSContenido({ idSucursal }) {
         const caja = await posService.obtenerCajaActiva(idSucursal);
 
         if (activo) {
-          setEstadoCaja({
-            caja,
-            cargando: false,
-            error: "",
-          });
+          setEstadoCaja({ caja, cargando: false, error: "" });
         }
       } catch (err) {
         if (activo) {
@@ -84,8 +82,17 @@ function POSContenido({ idSucursal }) {
     };
   }, [idSucursal]);
 
-  // Agrega productos al pedido sin duplicar sus líneas.
+  // Retira resultados anteriores al comenzar un nuevo pedido.
+  function limpiarResultadoAnterior() {
+    setVentaRegistrada(null);
+    setErrorVenta("");
+  }
+
   function agregarAlPedido(producto, cantidad) {
+    if (procesandoVenta) return;
+
+    limpiarResultadoAnterior();
+
     setPedido((actual) => {
       const existente = actual.find(
         (item) => item.id_producto === producto.id_producto,
@@ -94,10 +101,7 @@ function POSContenido({ idSucursal }) {
       if (existente) {
         return actual.map((item) =>
           item.id_producto === producto.id_producto
-            ? {
-                ...item,
-                cantidad: item.cantidad + cantidad,
-              }
+            ? { ...item, cantidad: item.cantidad + cantidad }
             : item,
         );
       }
@@ -109,13 +113,20 @@ function POSContenido({ idSucursal }) {
   }
 
   function eliminarDelPedido(idProducto) {
+    if (procesandoVenta) return;
+
+    limpiarResultadoAnterior();
+
     setPedido((actual) =>
       actual.filter((item) => item.id_producto !== idProducto),
     );
   }
 
-  // Permite modificar cantidades sin bajar de una unidad.
   function cambiarCantidadPedido(idProducto, cambio) {
+    if (procesandoVenta) return;
+
+    limpiarResultadoAnterior();
+
     setPedido((actual) =>
       actual.map((item) =>
         item.id_producto === idProducto
@@ -129,10 +140,12 @@ function POSContenido({ idSucursal }) {
   }
 
   function vaciarPedido() {
+    if (procesandoVenta) return;
+
+    limpiarResultadoAnterior();
     setPedido([]);
   }
 
-  // Usa centavos para coincidir con el resumen del pedido.
   const totalCentavos = pedido.reduce(
     (total, item) =>
       total + Math.round(Number(item.precio) * 100) * item.cantidad,
@@ -147,6 +160,12 @@ function POSContenido({ idSucursal }) {
     Boolean(estadoCaja.caja) &&
     pedido.length > 0;
 
+  const empleadoValido =
+    Number.isInteger(idEmpleado) && idEmpleado > 0;
+
+  const registroDisponible =
+    REGISTRO_VENTAS_HABILITADO && empleadoValido;
+
   let mensajeCobro = "Pedido listo para preparar el cobro.";
 
   if (estadoCaja.cargando) {
@@ -157,6 +176,56 @@ function POSContenido({ idSucursal }) {
     mensajeCobro = "No hay una caja abierta para realizar ventas.";
   } else if (pedido.length === 0) {
     mensajeCobro = "Agrega productos al pedido para continuar.";
+  }
+
+  // Preparado para registrar una venta; el envío sigue desactivado.
+  async function confirmarVenta(datosCobro) {
+    if (
+      !registroDisponible ||
+      !cobroDisponible ||
+      envioEnCurso.current
+    ) {
+      return;
+    }
+
+    envioEnCurso.current = true;
+    setProcesandoVenta(true);
+    setErrorVenta("");
+
+    try {
+      const respuesta = await posService.registrarVenta({
+        idSucursal,
+        idEmpleado,
+        ...datosCobro,
+        pedido: pedido.map((item) => ({
+          id_producto: item.id_producto,
+          cantidad: item.cantidad,
+        })),
+      });
+
+      // Nunca muestra una factura sin confirmación del servidor.
+      if (
+        respuesta?.ok !== true ||
+        !respuesta.venta?.id_venta
+      ) {
+        throw new Error(
+          "No se pudo verificar el comprobante. Consulta el historial de ventas antes de intentar nuevamente.",
+        );
+      }
+
+      setVentaRegistrada(respuesta.venta);
+      setPedido([]);
+      setProductoSeleccionado(null);
+    } catch (err) {
+      // Una falla de red no garantiza que la venta fue rechazada.
+      setErrorVenta(
+        `${err.message || "No se pudo verificar la venta."} ` +
+          "Comprueba el historial antes de volver a cobrar.",
+      );
+    } finally {
+      envioEnCurso.current = false;
+      setProcesandoVenta(false);
+    }
   }
 
   return (
@@ -261,17 +330,25 @@ function POSContenido({ idSucursal }) {
           total={totalPedido}
           mensajeCobro={mensajeCobro}
           cobroDisponible={cobroDisponible}
+          registroDisponible={registroDisponible}
+          procesandoVenta={procesandoVenta}
+          errorVenta={errorVenta}
+          onConfirmar={confirmarVenta}
         />
       </div>
+
+      {/* Solo aparece tras recibir una venta real confirmada. */}
+      {ventaRegistrada && (
+        <ComprobanteVenta venta={ventaRegistrada} />
+      )}
     </main>
   );
 }
 
 export default function POSPage() {
   const { usuario } = useSesion();
-
-  // Obtiene la sucursal del usuario, sin asumir que es la 1.
   const idSucursal = Number(usuario?.id_sucursal);
+  const idEmpleado = Number(usuario?.id_empleado);
 
   if (!Number.isInteger(idSucursal) || idSucursal <= 0) {
     return (
@@ -287,11 +364,12 @@ export default function POSPage() {
     );
   }
 
-  // Si cambia la sucursal, se reinicia el pedido anterior.
+  // Reinicia el pedido si cambia el empleado o la sucursal.
   return (
     <POSContenido
-      key={idSucursal}
+      key={`${idSucursal}-${idEmpleado}`}
       idSucursal={idSucursal}
+      idEmpleado={idEmpleado}
     />
   );
 }

@@ -6,20 +6,21 @@ function FormularioCobro({
   total,
   mensajeCobro,
   cobroDisponible,
+  registroDisponible,
+  procesandoVenta,
+  errorVenta,
+  onConfirmar,
 }) {
-  // Guarda las opciones seleccionadas para el cobro.
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [tipoComprobante, setTipoComprobante] = useState("FCF");
 
-  // Guarda los datos fiscales necesarios para CCF.
   const [nombreCliente, setNombreCliente] = useState("");
   const [nit, setNit] = useState("");
   const [nrc, setNrc] = useState("");
 
-  // Guarda la última revisión realizada por el cajero.
   const [revision, setRevision] = useState(null);
 
-  // Identifica productos, cantidades y precios del pedido actual.
+  // Detecta cambios en productos, cantidades o precios.
   const detallePedido = pedido.map((item) => [
     item.id_producto,
     item.nombre,
@@ -27,7 +28,7 @@ function FormularioCobro({
     Math.round(Number(item.precio) * 100),
   ]);
 
-  // Invalida la revisión cuando cambia cualquier dato del cobro.
+  // Detecta también cualquier cambio en los datos del cobro.
   const firmaActual = JSON.stringify([
     detallePedido,
     total,
@@ -42,15 +43,37 @@ function FormularioCobro({
   const revisionVigente =
     revision === firmaActual && cobroDisponible;
 
-  // Revisa los datos sin registrar una venta en el backend.
+  // Verifica la información sin enviar ninguna venta.
   function revisarCobro(evento) {
     evento.preventDefault();
 
-    if (!cobroDisponible) {
+    if (!cobroDisponible || procesandoVenta) {
       return;
     }
 
     setRevision(firmaActual);
+  }
+
+  // Solicita el registro solo si la revisión sigue vigente.
+  function confirmarCobro() {
+    if (
+      !revisionVigente ||
+      !registroDisponible ||
+      procesandoVenta
+    ) {
+      return;
+    }
+
+    onConfirmar({
+      metodoPago,
+      tipoComprobante,
+      nombreCliente:
+        tipoComprobante === "CCF"
+          ? nombreCliente.trim()
+          : "Consumidor Final",
+      nit: tipoComprobante === "CCF" ? nit.trim() : "",
+      nrc: tipoComprobante === "CCF" ? nrc.trim() : "",
+    });
   }
 
   return (
@@ -83,9 +106,11 @@ function FormularioCobro({
         <label htmlFor="pos-metodo-pago">
           Método de pago
         </label>
+
         <select
           id="pos-metodo-pago"
           value={metodoPago}
+          disabled={procesandoVenta}
           onChange={(evento) =>
             setMetodoPago(evento.target.value)
           }
@@ -98,9 +123,11 @@ function FormularioCobro({
         <label htmlFor="pos-tipo-comprobante">
           Tipo de comprobante
         </label>
+
         <select
           id="pos-tipo-comprobante"
           value={tipoComprobante}
+          disabled={procesandoVenta}
           onChange={(evento) =>
             setTipoComprobante(evento.target.value)
           }
@@ -118,10 +145,12 @@ function FormularioCobro({
             <label htmlFor="pos-nombre-cliente">
               Nombre del cliente
             </label>
+
             <input
               id="pos-nombre-cliente"
               type="text"
               value={nombreCliente}
+              disabled={procesandoVenta}
               onChange={(evento) =>
                 setNombreCliente(evento.target.value)
               }
@@ -129,20 +158,28 @@ function FormularioCobro({
             />
 
             <label htmlFor="pos-nit">NIT</label>
+
             <input
               id="pos-nit"
               type="text"
               value={nit}
-              onChange={(evento) => setNit(evento.target.value)}
+              disabled={procesandoVenta}
+              onChange={(evento) =>
+                setNit(evento.target.value)
+              }
               required
             />
 
             <label htmlFor="pos-nrc">NRC</label>
+
             <input
               id="pos-nrc"
               type="text"
               value={nrc}
-              onChange={(evento) => setNrc(evento.target.value)}
+              disabled={procesandoVenta}
+              onChange={(evento) =>
+                setNrc(evento.target.value)
+              }
               required
             />
           </div>
@@ -151,15 +188,18 @@ function FormularioCobro({
         <button
           type="submit"
           className="pos-cobro__revisar"
-          disabled={!cobroDisponible}
+          disabled={!cobroDisponible || procesandoVenta}
         >
           Revisar datos del cobro
         </button>
       </form>
 
-      {/* Solo muestra la revisión si el pedido no ha cambiado. */}
+      {/* La revisión desaparece cuando cambian sus datos. */}
       {revisionVigente && (
-        <div className="pos-cobro__revision" role="status">
+        <div
+          className="pos-cobro__revision"
+          role="status"
+        >
           <strong>Datos revisados correctamente</strong>
 
           <p>
@@ -196,22 +236,36 @@ function FormularioCobro({
         </div>
       )}
 
-      {/* El registro sigue bloqueado hasta verificar el backend. */}
+      {errorVenta && (
+        <p className="pos-cobro__aviso" role="alert">
+          {errorVenta}
+        </p>
+      )}
+
+      {/* Continúa bloqueado hasta completar las pruebas reales. */}
       <button
         type="button"
         className="pos-cobro__confirmar"
-        disabled
+        onClick={confirmarCobro}
+        disabled={
+          !revisionVigente ||
+          !registroDisponible ||
+          procesandoVenta
+        }
         aria-describedby="pos-cobro-aviso"
       >
-        Confirmar cobro
+        {procesandoVenta
+          ? "Procesando venta..."
+          : "Confirmar cobro"}
       </button>
 
       <p
         id="pos-cobro-aviso"
         className="pos-cobro__aviso"
       >
-        El registro de ventas estará disponible cuando se
-        complete y verifique la integración con el inventario.
+        {registroDisponible
+          ? "Confirma únicamente después de revisar el pedido."
+          : "El registro de ventas permanece deshabilitado hasta completar las pruebas de autenticación e inventario."}
       </p>
     </section>
   );
