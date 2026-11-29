@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCargaAsync } from "../hooks/useCargaAsync.js";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSesion } from "../context/SesionContext.jsx";
-import { useNotificaciones, MensajeError, Aviso } from "../components/Notificaciones.jsx";
+import { useNotificaciones } from "../hooks/useNotificaciones.js";
+import { MensajeError, Aviso } from "../components/Notificaciones.jsx";
 import { abrirCaja, obtenerCajaActiva } from "../services/cajaApi.js";
 import { aDinero, aFechaHora } from "../utils/formato.js";
 import { validarMonto } from "../utils/validaciones.js";
@@ -12,27 +14,13 @@ import { Cargando, ErrorCarga } from "../components/Estados.jsx";
 export default function AperturaCaja() {
     const { usuario } = useSesion();
     const avisar = useNotificaciones();
-    const [caja, setCaja] = useState(null);
-    const [cargando, setCargando] = useState(true);
-    const [errorCarga, setErrorCarga] = useState("");
     const [monto, setMonto] = useState("");
     const [error, setError] = useState("");
     const [errorServidor, setErrorServidor] = useState("");
     const [enviando, setEnviando] = useState(false);
 
-    const cargar = useCallback(async () => {
-        setCargando(true);
-        setErrorCarga("");
-        try {
-            setCaja(await obtenerCajaActiva(usuario.id_sucursal));
-        } catch (e) {
-            setErrorCarga(e.message);
-        } finally {
-            setCargando(false);
-        }
-    }, [usuario.id_sucursal]);
-
-    useEffect(() => { cargar(); }, [cargar]);
+    const consulta = useCallback(() => obtenerCajaActiva(usuario.id_sucursal), [usuario.id_sucursal]);
+    const { datos: caja, cargando, error: errorCarga, cargar, setDatos: setCaja } = useCargaAsync(consulta, null);
 
     async function enviar(e) {
         e.preventDefault();

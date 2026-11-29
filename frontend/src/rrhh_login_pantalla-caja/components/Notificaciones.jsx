@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
-const Ctx = createContext(null);
+import { NotificacionesContext as Ctx } from "../context/NotificacionesContext.js";
 const ICONOS = { exito: "✓", error: "!", alerta: "▲", info: "i" };
 
 export function NotificacionesProvider({ children }) {
@@ -40,12 +40,6 @@ export function NotificacionesProvider({ children }) {
       </div>
     </Ctx.Provider>
   );
-}
-
-export function useNotificaciones() {
-  const c = useContext(Ctx);
-  if (!c) throw new Error("Notificaciones debe usarse dentro de <NotificacionesProvider>");
-  return c;
 }
 
 export function MensajeError({ texto }) {

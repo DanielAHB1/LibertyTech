@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCargaAsync } from "../hooks/useCargaAsync.js";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSesion } from "../context/SesionContext.jsx";
-import { useNotificaciones, Aviso } from "../components/Notificaciones.jsx";
+import { useNotificaciones } from "../hooks/useNotificaciones.js";
+import { Aviso } from "../components/Notificaciones.jsx";
 import { cerrarCaja, obtenerCajaActiva } from "../services/cajaApi.js";
 import { aDinero, aFechaHora, DENOMINACIONES, sumarConteo } from "../utils/formato.js";
 import { validarMonto } from "../utils/validaciones.js";
@@ -23,9 +25,6 @@ function claseDiferencia(n) {
 export default function CierreCaja() {
     const { usuario } = useSesion();
     const avisar = useNotificaciones();
-    const [caja, setCaja] = useState(null);
-    const [cargando, setCargando] = useState(true);
-    const [errorCarga, setErrorCarga] = useState("");
     const [conteo, setConteo] = useState({});
     const [usarConteo, setUsarConteo] = useState(true);
     const [form, setForm] = useState({ efectivo: "", tarjeta: "", bitcoin: "" });
@@ -34,19 +33,8 @@ export default function CierreCaja() {
     const [confirmar, setConfirmar] = useState(false);
     const [resultado, setResultado] = useState(null);
 
-    const cargar = useCallback(async () => {
-        setCargando(true);
-        setErrorCarga("");
-        try {
-            setCaja(await obtenerCajaActiva(usuario.id_sucursal));
-        } catch (e) {
-            setErrorCarga(e.message);
-        } finally {
-            setCargando(false);
-        }
-    }, [usuario.id_sucursal]);
-
-    useEffect(() => { cargar(); }, [cargar]);
+    const consulta = useCallback(() => obtenerCajaActiva(usuario.id_sucursal), [usuario.id_sucursal]);
+    const { datos: caja, cargando, error: errorCarga, cargar } = useCargaAsync(consulta, null);
 
     const efectivo = usarConteo ? String(sumarConteo(conteo)) : form.efectivo;
 

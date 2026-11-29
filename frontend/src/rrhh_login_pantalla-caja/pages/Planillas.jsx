@@ -1,8 +1,10 @@
+import { useCargaAsync } from "../hooks/useCargaAsync.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { generarPlanilla, obtenerPlanillas } from "../services/rrhhApi.js";
 import { obtenerSucursales } from "../services/authApi.js";
-import { useNotificaciones, MensajeError } from "../components/Notificaciones.jsx";
+import { useNotificaciones } from "../hooks/useNotificaciones.js";
+import { MensajeError } from "../components/Notificaciones.jsx";
 import { aDinero, aFecha } from "../utils/formato.js";
 import { validarPeriodo } from "../utils/validaciones.js";
 import EncabezadoPagina from "../components/EncabezadoPagina.jsx";
@@ -14,11 +16,8 @@ const VACIO = { id_sucursal: "", periodo_inicio: "", periodo_fin: "", fecha_pago
 export default function Planillas() {
     const avisar = useNotificaciones();
     const navegar = useNavigate();
-    const [planillas, setPlanillas] = useState([]);
     const [sucursales, setSucursales] = useState([]);
     const [filtroSucursal, setFiltroSucursal] = useState("");
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState("");
     const [mostrarForm, setMostrarForm] = useState(false);
     const [form, setForm] = useState(VACIO);
     const [errores, setErrores] = useState({});
@@ -29,19 +28,8 @@ export default function Planillas() {
         obtenerSucursales().then(setSucursales).catch(() => setSucursales([]));
     }, []);
 
-    const cargar = useCallback(async () => {
-        setCargando(true);
-        setError("");
-        try {
-            setPlanillas(await obtenerPlanillas({ id_sucursal: filtroSucursal }));
-        } catch (e) {
-            setError(e.message);
-        } finally {
-            setCargando(false);
-        }
-    }, [filtroSucursal]);
-
-    useEffect(() => { cargar(); }, [cargar]);
+    const consulta = useCallback(() => obtenerPlanillas({ id_sucursal: filtroSucursal }), [filtroSucursal]);
+    const { datos: planillas, cargando, error, cargar } = useCargaAsync(consulta, []);
 
     const nombreSucursal = (id) => sucursales.find((s) => String(s.id_sucursal) === String(id))?.nombre || `Sucursal ${id}`;
     const cambiar = (e) => setForm({ ...form, [e.target.name]: e.target.value });

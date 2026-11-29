@@ -1,7 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import "./styles/rrhh_login_pantalla-caja.css";
 import { NotificacionesProvider } from "./components/Notificaciones.jsx";
-import { SesionProvider } from "./context/SesionContext.jsx";
+import { SesionProvider } from "./context/SesionProvider.jsx";
 import RutaProtegida from "./components/RutaProtegida.jsx";
 import Layout from "./components/Layout.jsx";
 import Login from "./pages/Login.jsx";
