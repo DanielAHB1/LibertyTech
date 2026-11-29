@@ -257,7 +257,10 @@ const registrarVenta = async (req, res) => {
       cantidad: item.cantidad,
     }));
 
-    const resultadoInventario = await Inventariorecetas.descontarporventa(productosParaDescontar);
+    const resultadoInventario = await Inventariorecetas.descontarporventa(
+      productosParaDescontar,
+      transaction
+    );
 
     await transaction.commit();
 
@@ -276,19 +279,19 @@ const registrarVenta = async (req, res) => {
       try {
         await transaction.rollback();
       } catch (_) {
-        // por si la transacción ya fue revertida
+        // Por si la transacción ya fue revertida
       }
     }
 
-    const msm = error.message || 'Error procesando la venta';
-    const ErrorValidacion =
+    const msm = error.message || 'Error al procesar la venta';
+    const esErrorValidacion =
       msm.includes('invalido') ||
       msm.includes('no existe') ||
       msm.includes('no tiene una receta') ||
       msm.includes('Tipo de producto no valido') ||
       msm.includes('Stock insuficiente');
 
-    res.status(ErrorValidacion ? 400 : 500).json({
+    res.status(esErrorValidacion ? 400 : 500).json({
       ok: false,
       mensaje: msm,
     });

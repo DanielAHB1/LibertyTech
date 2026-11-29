@@ -3,13 +3,15 @@ const {getPool, sql} = require('../config/db');
 
 class Inventariorecetas {
 
-    async descontarporventa(productosVendidos) {
-        const pool = await getPool();
+    async descontarporventa(productosVendidos, externalTransaction = null) {
+        const isExternalTx = Boolean(externalTransaction);
+        const transaction = externalTransaction || new sql.Transaction(await getPool());
 
-        const transaction = new sql.Transaction(pool);
         try {
+            if (!isExternalTx) {
             await transaction.begin();
-
+            }
+            
             //funcion para revisa los productos del pedido y cuenta el total que se requiere de cada producto
             //luego verificara que este la cantidad disponible de lo que necesite cada producto
             const descuentosProductos = new Map();
@@ -189,7 +191,10 @@ class Inventariorecetas {
 
             //consulta que productos quedaron con bajo stock minimo
             const alertas = await this.obtenerAlertasStockMinimo(transaction);
+            
+            if (!isExternalTx) {
             await transaction.commit();
+            }
 
             //muestra mensaje de inventario actualizado, resumen de descuentos de los productos y alerta de stock minimo
             return {
@@ -200,7 +205,7 @@ class Inventariorecetas {
 
         } catch (error) {
             //si la transaccion no fue abortada todavia, revertira todos los cambios hechos
-            if (transaction._aborted === false) {
+            if (!isExternalTx && transaction._aborted === false) {
                 await transaction.rollback();
             }
 
