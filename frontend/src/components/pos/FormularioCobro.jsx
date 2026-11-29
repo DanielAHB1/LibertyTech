@@ -18,9 +18,9 @@ function FormularioCobro({
   const [nit, setNit] = useState("");
   const [nrc, setNrc] = useState("");
 
+  // Conserva los datos y la versión del pedido que se revisó.
   const [revision, setRevision] = useState(null);
 
-  // Detecta cambios en productos, cantidades o precios.
   const detallePedido = pedido.map((item) => [
     item.id_producto,
     item.nombre,
@@ -28,7 +28,6 @@ function FormularioCobro({
     Math.round(Number(item.precio) * 100),
   ]);
 
-  // Detecta también cualquier cambio en los datos del cobro.
   const firmaActual = JSON.stringify([
     detallePedido,
     total,
@@ -40,10 +39,13 @@ function FormularioCobro({
     cobroDisponible,
   ]);
 
+  // Compara tanto los datos como el pedido original revisado.
   const revisionVigente =
-    revision === firmaActual && cobroDisponible;
+    revision?.firma === firmaActual &&
+    revision?.pedido === pedido &&
+    cobroDisponible;
 
-  // Verifica la información sin enviar ninguna venta.
+  // Revisa el cobro sin registrar ninguna venta.
   function revisarCobro(evento) {
     evento.preventDefault();
 
@@ -51,10 +53,13 @@ function FormularioCobro({
       return;
     }
 
-    setRevision(firmaActual);
+    setRevision({
+      firma: firmaActual,
+      pedido,
+    });
   }
 
-  // Solicita el registro solo si la revisión sigue vigente.
+  // Solo confirma una revisión vigente y autorizada.
   function confirmarCobro() {
     if (
       !revisionVigente ||
@@ -111,9 +116,10 @@ function FormularioCobro({
           id="pos-metodo-pago"
           value={metodoPago}
           disabled={procesandoVenta}
-          onChange={(evento) =>
-            setMetodoPago(evento.target.value)
-          }
+          onChange={(evento) => {
+            setMetodoPago(evento.target.value);
+            setRevision(null);
+          }}
         >
           <option value="EFECTIVO">Efectivo</option>
           <option value="TARJETA">Tarjeta</option>
@@ -128,9 +134,10 @@ function FormularioCobro({
           id="pos-tipo-comprobante"
           value={tipoComprobante}
           disabled={procesandoVenta}
-          onChange={(evento) =>
-            setTipoComprobante(evento.target.value)
-          }
+          onChange={(evento) => {
+            setTipoComprobante(evento.target.value);
+            setRevision(null);
+          }}
         >
           <option value="FCF">
             Factura de Consumidor Final
@@ -151,9 +158,10 @@ function FormularioCobro({
               type="text"
               value={nombreCliente}
               disabled={procesandoVenta}
-              onChange={(evento) =>
-                setNombreCliente(evento.target.value)
-              }
+              onChange={(evento) => {
+                setNombreCliente(evento.target.value);
+                setRevision(null);
+              }}
               required
             />
 
@@ -164,9 +172,10 @@ function FormularioCobro({
               type="text"
               value={nit}
               disabled={procesandoVenta}
-              onChange={(evento) =>
-                setNit(evento.target.value)
-              }
+              onChange={(evento) => {
+                setNit(evento.target.value);
+                setRevision(null);
+              }}
               required
             />
 
@@ -177,9 +186,10 @@ function FormularioCobro({
               type="text"
               value={nrc}
               disabled={procesandoVenta}
-              onChange={(evento) =>
-                setNrc(evento.target.value)
-              }
+              onChange={(evento) => {
+                setNrc(evento.target.value);
+                setRevision(null);
+              }}
               required
             />
           </div>
@@ -194,7 +204,7 @@ function FormularioCobro({
         </button>
       </form>
 
-      {/* La revisión desaparece cuando cambian sus datos. */}
+      {/* La revisión solo aparece si nada cambió después de revisarla. */}
       {revisionVigente && (
         <div
           className="pos-cobro__revision"
@@ -226,7 +236,7 @@ function FormularioCobro({
             </>
           )}
 
-          <p>Productos revisados: {pedido.length}</p>
+          <p>Líneas revisadas: {pedido.length}</p>
           <p>Total revisado: ${total.toFixed(2)}</p>
 
           <small>
@@ -242,7 +252,7 @@ function FormularioCobro({
         </p>
       )}
 
-      {/* Continúa bloqueado hasta completar las pruebas reales. */}
+      {/* El cobro real permanece deshabilitado hasta la integración. */}
       <button
         type="button"
         className="pos-cobro__confirmar"
