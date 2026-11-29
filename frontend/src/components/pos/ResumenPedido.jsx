@@ -2,14 +2,20 @@ import { useState } from "react";
 import "./ResumenPedido.css";
 
 function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
-  // Controla si el cajero debe confirmar antes de vaciar el pedido.
   const [confirmarVaciado, setConfirmarVaciado] = useState(false);
 
-  // Calcula el importe acumulado de los productos del pedido.
-  const subtotal = pedido.reduce(
-    (total, item) => total + Number(item.precio) * item.cantidad,
+  // Calcula los importes en centavos para evitar errores decimales.
+  const totalCentavos = pedido.reduce(
+    (total, item) =>
+      total + Math.round(Number(item.precio) * 100) * item.cantidad,
     0,
   );
+
+  // Los precios del catálogo ya incluyen IVA del 13 %.
+  const subtotalSinIvaCentavos = Math.round(totalCentavos / 1.13);
+  const ivaCentavos = totalCentavos - subtotalSinIvaCentavos;
+
+  const mostrarDinero = (centavos) => (centavos / 100).toFixed(2);
 
   return (
     <aside className="pos-pedido" aria-label="Resumen del pedido">
@@ -19,7 +25,6 @@ function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
         <p>Tu pedido está vacío.</p>
       ) : (
         <ul className="pos-pedido__lista">
-          {/* Muestra cada producto con su cantidad e importe. */}
           {pedido.map((item) => (
             <li className="pos-pedido__item" key={item.id_producto}>
               <div>
@@ -28,7 +33,7 @@ function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
                   {item.cantidad} × ${Number(item.precio).toFixed(2)}
                 </p>
 
-                {/* Modifica las unidades sin eliminar el producto. */}
+                {/* Permite cambiar unidades sin bajar de una. */}
                 <div className="pos-pedido__cantidad">
                   <button
                     type="button"
@@ -55,7 +60,6 @@ function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
                 ${(Number(item.precio) * item.cantidad).toFixed(2)}
               </strong>
 
-              {/* Permite quitar un producto completo del pedido. */}
               <button
                 type="button"
                 className="pos-pedido__eliminar"
@@ -69,12 +73,28 @@ function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
         </ul>
       )}
 
-      <div className="pos-pedido__total">
-        <span>Total del pedido (IVA incluido)</span>
-        <strong>${subtotal.toFixed(2)}</strong>
+      {/* Desglose informativo calculado sobre precios con IVA incluido. */}
+      <div className="pos-pedido__desglose">
+        <div>
+          <span>Subtotal sin IVA</span>
+          <span>${mostrarDinero(subtotalSinIvaCentavos)}</span>
+        </div>
+        <div>
+          <span>IVA (13 %)</span>
+          <span>${mostrarDinero(ivaCentavos)}</span>
+        </div>
       </div>
 
-      {/* Solicita confirmación antes de eliminar todo el pedido. */}
+      <div className="pos-pedido__total">
+        <span>Total del pedido (IVA incluido)</span>
+        <strong>${mostrarDinero(totalCentavos)}</strong>
+      </div>
+
+      <p className="pos-pedido__nota">
+        El servidor validará los importes definitivos al registrar la venta.
+      </p>
+
+      {/* Pide confirmación antes de eliminar el pedido completo. */}
       {pedido.length > 0 && (
         <div className="pos-pedido__vaciar">
           {confirmarVaciado ? (
@@ -91,12 +111,18 @@ function ResumenPedido({ pedido, onEliminar, onCambiarCantidad, onVaciar }) {
                 Sí, vaciar
               </button>
 
-              <button type="button" onClick={() => setConfirmarVaciado(false)}>
+              <button
+                type="button"
+                onClick={() => setConfirmarVaciado(false)}
+              >
                 Cancelar
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmarVaciado(true)}>
+            <button
+              type="button"
+              onClick={() => setConfirmarVaciado(true)}
+            >
               Vaciar pedido
             </button>
           )}

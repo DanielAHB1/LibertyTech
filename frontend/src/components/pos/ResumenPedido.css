@@ -255,5 +255,43 @@
   outline-offset: 3px;
 }
 
+/* Presenta el desglose del IVA sin alterar el total del pedido. */
+.pos-pedido__desglose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dccab3;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  color: #4a3326;
+}
+
+.pos-pedido__desglose > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pos-pedido__desglose > div span:last-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Mantiene el total como importe principal. */
+.pos-pedido__total {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.pos-pedido__nota {
+  margin: 12px 0 0;
+  color: rgba(74, 51, 38, 0.7);
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+}
 
 
