@@ -1,111 +1,241 @@
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+  --oto-granate: #5b1e2d;
+  --oto-terracota: #c76a4a;
+  --oto-arena: #dccab3;
+  --oto-crema: #f3ede3;
+  --oto-cafe: #4a3326;
 }
 
 body {
   margin: 0;
+  padding: 0;
+  background-color: var(--oto-crema);
+  color: var(--oto-cafe);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+.font-kafe-display {
+  font-family: 'Oswald', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Fondo Crema Natural con curva decorativa Terracota Suave */
+.kafe-page-bg {
+  min-height: 100vh;
+  background-color: var(--oto-crema);
+  position: relative;
+  overflow-x: hidden;
+  padding-bottom: 3.5rem;
+}
+
+.kafe-wave-deco {
+  position: fixed;
+  top: 0;
+  right: -30px;
+  width: 240px;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.16;
+}
+
+.kafe-content-layer {
+  position: relative;
+  z-index: 1;
+}
+
+/* Sello circular en blanco, Café Oscuro y Granate Profundo */
+.kafe-stamp {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 3px solid var(--oto-cafe);
+  background-color: #ffffff;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 10px;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(74, 51, 38, 0.1);
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.kafe-stamp-divider {
+  width: 75%;
+  height: 1.5px;
+  background-color: var(--oto-terracota);
+  margin: 4px 0;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+/* Círculo insignia de sucursal en Arena Suave */
+.kafe-punto-circle {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background-color: var(--oto-arena);
+  border: 2px solid var(--oto-granate);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--oto-granate);
+  flex-shrink: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
+/* Icono circular Terracota Suave con letra blanca */
+.kafe-icon-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: var(--oto-terracota);
+  color: #ffffff !important;
   display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* Cintillo en Granate Profundo con letra blanca */
+.kafe-pill-banner {
+  display: inline-block;
+  background-color: var(--oto-granate);
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 5px 14px;
+  border-radius: 6px;
+}
+
+/* Tarjetas blancas con borde Arena Suave */
+.kafe-card {
+  background-color: #ffffff;
+  border: 1.5px solid var(--oto-arena) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 24px rgba(74, 51, 38, 0.06);
+}
+
+.kafe-input {
+  background-color: #fcfaf7 !important;
+  border: 1.5px solid var(--oto-arena) !important;
+  border-radius: 8px !important;
+  color: var(--oto-cafe) !important;
+}
+
+.kafe-input:focus {
+  border-color: var(--oto-terracota) !important;
+  box-shadow: 0 0 0 0.15rem rgba(199, 106, 74, 0.2) !important;
+}
+
+.btn-kafe-primary {
+  background-color: var(--oto-granate) !important;
+  border-color: var(--oto-granate) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  transition: all 0.2s ease;
+}
+
+.btn-kafe-primary:hover {
+  background-color: var(--oto-cafe) !important;
+  border-color: var(--oto-cafe) !important;
+  color: #ffffff !important;
+}
+
+.btn-kafe-outline {
+  background-color: #ffffff !important;
+  border: 1.5px solid var(--oto-granate) !important;
+  color: var(--oto-granate) !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+}
+
+.btn-kafe-outline:hover {
+  background-color: var(--oto-crema) !important;
+  color: var(--oto-cafe) !important;
+}
+
+.kafe-recipe-row {
+  border-bottom: 1px dashed var(--oto-arena);
+  padding: 9px 4px;
+}
+
+.kafe-recipe-row:last-child {
+  border-bottom: none;
+}
+
+/* Etiquetas (Badges) de alto contraste sin interferencia de Bootstrap */
+.badge-oto-cafe {
+  background-color: var(--oto-cafe) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 0.42em 0.72em;
+}
+
+.badge-oto-granate {
+  background-color: var(--oto-granate) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 0.42em 0.72em;
+}
+
+.badge-oto-terracota {
+  background-color: var(--oto-terracota) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 0.42em 0.72em;
+}
+
+.badge-oto-arena {
+  background-color: var(--oto-arena) !important;
+  color: var(--oto-cafe) !important;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 0.42em 0.72em;
+}
+
+.badge-oto-crema {
+  background-color: var(--oto-crema) !important;
+  color: var(--oto-cafe) !important;
+  border: 1px solid var(--oto-arena);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 0.42em 0.72em;
+}
+
+/* Tabla con encabezado Granate Profundo y texto blanco claro */
+.kafe-table thead th {
+  background-color: var(--oto-granate) !important;
+  color: #ffffff !important;
+  border-bottom: none !important;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.kafe-table tbody td {
+  color: var(--oto-cafe) !important;
+  border-color: #ece4d8;
+}
+
+.kafe-row-critico td {
+  background-color: #f9ebe5 !important;
+  color: var(--oto-cafe) !important;
+}
+
+/* Alerta oscura con texto blanco y botón cerrar visible */
+.alert-oto-error {
+  background-color: var(--oto-granate) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+.alert-oto-error .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
 }

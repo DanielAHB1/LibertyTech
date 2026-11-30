@@ -1,4 +1,6 @@
 const { getPool, sql } = require('../config/db');
+const Inventariorecetas = require('../services/Inventariorecetas');
+//parte de este codigo fue realizado con ayuda de IA
 
 //mostrar todas las ventas que han sido registradas
 const MostrarVentas = async (req, res) => {
@@ -249,25 +251,50 @@ const registrarVenta = async (req, res) => {
       `);
 
 
-    //aqui va lo de descontarinventario
+    //descontar productos del inventario
+    const productosParaDescontar = detalleProcesado.map((item) => ({
+      productoId: item.id_producto,
+      cantidad: item.cantidad,
+    }));
+
+    const resultadoInventario = await Inventariorecetas.descontarporventa(
+      productosParaDescontar,
+      transaction
+    );
+
     await transaction.commit();
 
     const ventaCreada = ventaRes.recordset[0];
     res.status(201).json({
       ok: true,
       mensaje: `${tipo_comprobante} #${nuevoCorrelativo} generada correctamente`,
-      venta: {...ventaCreada, detalle: detalleProcesado,
+      venta: {
+        ...ventaCreada,
+        detalle: detalleProcesado,
       },
+      inventario: resultadoInventario,
     });
   } catch (error) {
     if (transaction) {
       try {
         await transaction.rollback();
       } catch (_) {
-        //por si se revierte la transacción
+        // Por si la transacción ya fue revertida
       }
     }
-    res.status(500).json({ ok: false, mensaje: 'Error al procesar la venta', error: error.message });
+
+    const msm = error.message || 'Error al procesar la venta';
+    const esErrorValidacion =
+      msm.includes('invalido') ||
+      msm.includes('no existe') ||
+      msm.includes('no tiene una receta') ||
+      msm.includes('Tipo de producto no valido') ||
+      msm.includes('Stock insuficiente');
+
+    res.status(esErrorValidacion ? 400 : 500).json({
+      ok: false,
+      mensaje: msm,
+    });
   }
 };
 
