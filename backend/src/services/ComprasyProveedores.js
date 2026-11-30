@@ -1,4 +1,4 @@
-const { getPool, sql} = require('.../config/db');
+const { getPool, sql} = require('../config/db');
 const Inventariorecetas = require('./Inventariorecetas');
 
 class ComprasyProveedores{
@@ -387,4 +387,4 @@ class ComprasyProveedores{
     }
 }
 
-module.exports = new ComprasService();
+module.exports = new ComprasyProveedores();
