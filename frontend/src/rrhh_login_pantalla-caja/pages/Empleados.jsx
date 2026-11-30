@@ -1,39 +1,26 @@
+import { useCargaAsync } from "../hooks/useCargaAsync.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { obtenerEmpleados, eliminarEmpleado } from "../services/rrhhApi.js";
 import { obtenerSucursales } from "../services/authApi.js";
-import { useNotificaciones } from "../components/Notificaciones.jsx";
+import { useNotificaciones } from "../hooks/useNotificaciones.js";
 import { aDinero, CARGOS } from "../utils/formato.js";
 import EncabezadoPagina from "../components/EncabezadoPagina.jsx";
 import { Cargando, ErrorCarga, Vacio } from "../components/Estados.jsx";
 
 export default function Empleados() {
     const avisar = useNotificaciones();
-    const [empleados, setEmpleados] = useState([]);
     const [sucursales, setSucursales] = useState([]);
     const [filtros, setFiltros] = useState({ id_sucursal: "", cargo: "" });
     const [busqueda, setBusqueda] = useState("");
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState("");
     const [porEliminar, setPorEliminar] = useState(null);
 
     useEffect(() => {
         obtenerSucursales().then(setSucursales).catch(() => setSucursales([]));
     }, []);
 
-    const cargar = useCallback(async () => {
-        setCargando(true);
-        setError("");
-        try {
-            setEmpleados(await obtenerEmpleados(filtros));
-        } catch (e) {
-            setError(e.message);
-        } finally {
-            setCargando(false);
-        }
-    }, [filtros]);
-
-    useEffect(() => { cargar(); }, [cargar]);
+    const consulta = useCallback(() => obtenerEmpleados(filtros), [filtros]);
+    const { datos: empleados, cargando, error, cargar } = useCargaAsync(consulta, []);
 
     const visibles = useMemo(() => {
         const q = busqueda.trim().toLowerCase();

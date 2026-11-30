@@ -1,4 +1,3 @@
-
 import { Routes, Route, Navigate } from "react-router-dom";
 import "./styles/rrhh_login_pantalla-caja.css";
 import { NotificacionesProvider } from "./components/Notificaciones.jsx";

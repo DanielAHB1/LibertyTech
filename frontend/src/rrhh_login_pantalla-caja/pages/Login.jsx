@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { iniciarSesion } from "../services/authApi.js";
 import { useSesion } from "../context/SesionContext.jsx";
-import { useNotificaciones, MensajeError } from "../components/Notificaciones.jsx";
+import { useNotificaciones } from "../hooks/useNotificaciones.js";
+import { MensajeError } from "../components/Notificaciones.jsx";
 import Campo from "../components/Campo.jsx";
 
 export default function Login() {

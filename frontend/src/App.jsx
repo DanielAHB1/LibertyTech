@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import InventarioPage from "./pages/InventarioPage";
 import POSPage from "./pages/POSPage";
 import RRHH from "./rrhh_login_pantalla-caja/RRHH";
-import { SesionProvider } from "./rrhh_login_pantalla-caja/context/SesionContext.jsx";
+import { SesionProvider } from "./rrhh_login_pantalla-caja/context/SesionProvider.jsx";
 import RutaProtegida from "./rrhh_login_pantalla-caja/components/RutaProtegida.jsx";
 
 function App() {

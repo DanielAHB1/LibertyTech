@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCargaAsync } from "../hooks/useCargaAsync.js";
+import { useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 import { obtenerPlanilla } from "../services/rrhhApi.js";
 import { aDinero, aFecha } from "../utils/formato.js";
@@ -7,23 +8,9 @@ import { Cargando, ErrorCarga, Vacio } from "../components/Estados.jsx";
 
 export default function PlanillaDetalle() {
     const { id } = useParams();
-    const [datos, setDatos] = useState(null);
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState("");
 
-    const cargar = useCallback(async () => {
-        setCargando(true);
-        setError("");
-        try {
-            setDatos(await obtenerPlanilla(id));
-        } catch (e) {
-            setError(e.message);
-        } finally {
-            setCargando(false);
-        }
-    }, [id]);
-
-    useEffect(() => { cargar(); }, [cargar]);
+    const consulta = useCallback(() => obtenerPlanilla(id), [id]);
+    const { datos, cargando, error, cargar } = useCargaAsync(consulta, null);
 
     if (cargando) return <div className="o7-pagina"><Cargando texto="Cargando planilla..." /></div>;
     if (error) return <div className="o7-pagina"><ErrorCarga texto={error} onReintentar={cargar} /></div>;
