@@ -4,6 +4,20 @@ import axios from 'axios';
 // Ajusta la URL base según el puerto de tu backend
 const API_URL = 'http://localhost:3000/api';
 
+// Paleta "Café de Otoño"
+const PALETA = {
+    granate: '#5B1E2D',
+    terracota: '#C76A4A',
+    arena: '#DCCAB3',
+    crema: '#F3EDE3',
+    cafeOscuro: '#4A3326',
+    blancoSuave: '#FAF7F2',
+    arenaClara: '#EFE5D8',
+    exitoFondo: '#E3EFE6',
+    exitoTexto: '#24472D',
+    errorFondo: '#F6E3E6',
+    errorTexto: '#5B1E2D'
+};
 
 export default function ModuloComprasProveedores() {
     // Para saber qué pestaña está abierta
@@ -44,29 +58,31 @@ export default function ModuloComprasProveedores() {
         dias_credito: 15
     });
 
-    // Estilo de inputs y selects
+    // Estilo para inputs y selects en cuadrícula
     const estiloCampo = {
         width: '100%',
-        padding: '8px 10px',
-        marginTop: '4px',
-        borderRadius: '6px',
+        padding: '9px 11px',
+        marginTop: '5px',
+        borderRadius: '8px',
         border: `1px solid ${PALETA.arena}`,
         backgroundColor: PALETA.blancoSuave,
         color: PALETA.cafeOscuro,
         boxSizing: 'border-box'
     };
 
+    // Estilo para inputs colocados en fila
     const estiloInputInline = {
         padding: '8px 10px',
-        borderRadius: '6px',
+        borderRadius: '8px',
         border: `1px solid ${PALETA.arena}`,
         backgroundColor: PALETA.blancoSuave,
-        color: PALETA.cafeOscuro
+        color: PALETA.cafeOscuro,
+        boxSizing: 'border-box'
     };
 
     const estiloBotonPrimario = {
-        padding: '8px 14px',
-        borderRadius: '6px',
+        padding: '9px 15px',
+        borderRadius: '8px',
         border: 'none',
         backgroundColor: PALETA.granate,
         color: PALETA.crema,
@@ -75,8 +91,8 @@ export default function ModuloComprasProveedores() {
     };
 
     const estiloBotonSecundario = {
-        padding: '8px 14px',
-        borderRadius: '6px',
+        padding: '9px 15px',
+        borderRadius: '8px',
         border: `1px solid ${PALETA.terracota}`,
         backgroundColor: PALETA.terracota,
         color: PALETA.crema,
@@ -85,17 +101,25 @@ export default function ModuloComprasProveedores() {
     };
 
     const estiloBotonSuave = {
-        padding: '7px 12px',
-        borderRadius: '6px',
-        border: `1px solid ${PALETA.cafeOscuro}`,
-        backgroundColor: PALETA.arena,
+        padding: '8px 13px',
+        borderRadius: '8px',
+        border: `1px solid ${PALETA.arena}`,
+        backgroundColor: PALETA.arenaClara,
         color: PALETA.cafeOscuro,
         fontWeight: '600',
         cursor: 'pointer'
     };
 
+    const estiloTarjeta = {
+        backgroundColor: PALETA.blancoSuave,
+        borderRadius: '14px',
+        border: `1px solid ${PALETA.arena}`,
+        padding: '18px 20px'
+    };
+
     // Mostrar proveedores, productos, compras y cuentas por pagar
     const cargarDatos = async () => {
+        setCargando(true);
         try {
             const [resProv, resInv, resCompras, resCxp] = await Promise.all([
                 axios.get(`${API_URL}/proveedores`),
@@ -119,6 +143,8 @@ export default function ModuloComprasProveedores() {
                 tipo: 'error',
                 texto: err.response?.data?.mensaje || 'Error al cargar datos iniciales'
             });
+        } finally {
+            setCargando(false);
         }
     };
 
@@ -150,6 +176,22 @@ export default function ModuloComprasProveedores() {
         const costo = Number(item.costo_unitario) || 0;
         return acc + cant * costo;
     }, 0);
+
+    // Métricas superiores del panel
+    const montoPendienteTotal = cuentasPorPagar.reduce(
+        (acc, cxp) => acc + (Number(cxp.monto_pendiente) || 0),
+        0
+    );
+
+    const sucursalActivaTexto =
+        Number(formCompra.id_sucursal) === 1
+            ? '01 - Escalón'
+            : '02 - Santa Elena';
+
+    const sucursalUbicacionTexto =
+        Number(formCompra.id_sucursal) === 1
+            ? 'Av. Escalón, San Salvador'
+            : 'Santa Elena, Antiguo Cuscatlán';
 
     // Envía la compra al backend para guardar + sumar stock + crear cuenta por pagar
     const handleGuardarCompra = async (e) => {
@@ -261,6 +303,7 @@ export default function ModuloComprasProveedores() {
             nit: prov.nit || '',
             dias_credito: prov.dias_credito ?? 0
         });
+        setTab('proveedores');
     };
 
     // Elimina un proveedor si no tiene compras asociadas
@@ -279,19 +322,19 @@ export default function ModuloComprasProveedores() {
     };
 
     const estiloPestana = (activa) => ({
-        padding: '9px 16px',
+        padding: '8px 14px',
         borderRadius: '8px',
         border: `1px solid ${activa ? PALETA.granate : PALETA.arena}`,
-        backgroundColor: activa ? PALETA.granate : PALETA.arena,
+        backgroundColor: activa ? PALETA.granate : PALETA.arenaClara,
         color: activa ? PALETA.crema : PALETA.cafeOscuro,
         fontWeight: '600',
+        fontSize: '13px',
         cursor: 'pointer'
     });
 
     const estiloTabla = {
         width: '100%',
         borderCollapse: 'collapse',
-        marginBottom: '24px',
         backgroundColor: PALETA.blancoSuave,
         color: PALETA.cafeOscuro,
         border: `1px solid ${PALETA.arena}`
@@ -306,21 +349,222 @@ export default function ModuloComprasProveedores() {
     return (
         <div
             style={{
-                padding: '24px',
-                maxWidth: '1100px',
-                margin: '16px auto',
+                padding: '22px',
+                maxWidth: '1220px',
+                margin: '14px auto',
                 backgroundColor: PALETA.crema,
                 color: PALETA.cafeOscuro,
-                borderRadius: '12px',
-                border: `1px solid ${PALETA.arena}`
+                borderRadius: '16px',
+                border: `1px solid ${PALETA.arena}`,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px'
             }}
         >
-            <h2 style={{ marginTop: 0, color: PALETA.granate }}>
-                Módulo de Compras y Proveedores — Orígenes SV
-            </h2>
+            {/* ENCABEZADO SUPERIOR: Marca izquierda + Sucursal/Acción derecha */}
+            <div
+                style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '16px',
+                    flexWrap: 'wrap'
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                    <div
+                        style={{
+                            width: '86px',
+                            height: '86px',
+                            borderRadius: '50%',
+                            backgroundColor: PALETA.blancoSuave,
+                            border: `2px solid ${PALETA.arena}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            textAlign: 'center',
+                            padding: '6px',
+                            boxSizing: 'border-box'
+                        }}
+                    >
+                        <span style={{ fontSize: '10px', fontWeight: '800', color: PALETA.cafeOscuro, letterSpacing: '0.4px' }}>
+                            LIBERTYTECH
+                        </span>
+                        <span style={{ fontSize: '8px', color: PALETA.terracota, fontWeight: '700', marginTop: '2px' }}>
+                            ORÍGENES SV
+                        </span>
+                    </div>
 
-            {/* Navegación entre vistas del módulo */}
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '18px', flexWrap: 'wrap' }}>
+                    <div>
+                        <h2 style={{ margin: 0, fontSize: '28px', fontWeight: '800', color: PALETA.cafeOscuro, letterSpacing: '0.3px' }}>
+                            COMPRAS Y PROVEEDORES
+                        </h2>
+                        <div style={{ fontSize: '13px', color: PALETA.terracota, marginTop: '3px', fontWeight: '600' }}>
+                            {sucursalUbicacionTexto}
+                        </div>
+                        <div style={{ marginTop: '7px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <span
+                                style={{
+                                    backgroundColor: PALETA.granate,
+                                    color: PALETA.crema,
+                                    padding: '4px 12px',
+                                    borderRadius: '8px',
+                                    fontSize: '12px',
+                                    fontWeight: '600'
+                                }}
+                            >
+                                Facturación, abastecimiento y cuentas por pagar
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tarjeta derecha de sucursal y actualización */}
+                <div
+                    style={{
+                        ...estiloTarjeta,
+                        padding: '12px 16px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '14px'
+                    }}
+                >
+                    <div style={{ textAlign: 'center', paddingRight: '10px', borderRight: `1px solid ${PALETA.arena}` }}>
+                        <div style={{ fontSize: '9px', fontWeight: '700', color: PALETA.terracota, letterSpacing: '0.6px' }}>
+                            SUCURSAL
+                        </div>
+                        <div style={{ fontSize: '26px', fontWeight: '800', color: PALETA.granate, lineHeight: 1.1 }}>
+                            {Number(formCompra.id_sucursal) === 1 ? '01' : '02'}
+                        </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <select
+                            aria-label="Seleccionar sucursal"
+                            style={{ ...estiloInputInline, fontWeight: '600' }}
+                            value={formCompra.id_sucursal}
+                            onChange={(e) => setFormCompra({ ...formCompra, id_sucursal: e.target.value })}
+                        >
+                            <option value={1}>01 - Escalón</option>
+                            <option value={2}>02 - Santa Elena</option>
+                        </select>
+
+                        <button
+                            type="button"
+                            style={estiloBotonPrimario}
+                            onClick={cargarDatos}
+                            disabled={cargando}
+                        >
+                            {cargando ? 'Actualizando...' : 'Actualizar Datos'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* BARRA DE 4 MÉTRICAS */}
+            <div
+                style={{
+                    ...estiloTarjeta,
+                    padding: '16px 12px',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                    gap: '12px',
+                    textAlign: 'center'
+                }}
+            >
+                <div>
+                    <div style={{ fontSize: '11px', fontWeight: '700', color: PALETA.cafeOscuro, letterSpacing: '0.5px' }}>
+                        COMPRAS REGISTRADAS
+                    </div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: PALETA.cafeOscuro, marginTop: '4px' }}>
+                        {compras.length}
+                    </div>
+                </div>
+
+                <div>
+                    <div style={{ fontSize: '11px', fontWeight: '700', color: PALETA.cafeOscuro, letterSpacing: '0.5px' }}>
+                        CUENTAS PENDIENTES
+                    </div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: PALETA.granate, marginTop: '4px' }}>
+                        {cuentasPorPagar.length}
+                    </div>
+                </div>
+
+                <div>
+                    <div style={{ fontSize: '11px', fontWeight: '700', color: PALETA.cafeOscuro, letterSpacing: '0.5px' }}>
+                        MONTO POR PAGAR
+                    </div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: PALETA.cafeOscuro, marginTop: '4px' }}>
+                        ${montoPendienteTotal.toFixed(2)}
+                    </div>
+                </div>
+
+                <div>
+                    <div style={{ fontSize: '11px', fontWeight: '700', color: PALETA.cafeOscuro, letterSpacing: '0.5px' }}>
+                        PROVEEDORES
+                    </div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: PALETA.terracota, marginTop: '4px' }}>
+                        {proveedores.length}
+                    </div>
+                </div>
+            </div>
+
+            {/* BANNER DE ALERTA DE CUENTAS POR PAGAR */}
+            <div
+                style={{
+                    backgroundColor: PALETA.blancoSuave,
+                    border: `1px solid ${PALETA.terracota}`,
+                    borderRadius: '12px',
+                    padding: '12px 16px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                }}
+            >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: '700', color: PALETA.terracota, fontSize: '13px' }}>
+                        Cuentas por Pagar ({cuentasPorPagar.length} pendientes):
+                    </span>
+                    {cuentasPorPagar.length === 0 ? (
+                        <span style={{ fontSize: '13px', color: PALETA.cafeOscuro }}>
+                            Todo al día por el momento.
+                        </span>
+                    ) : (
+                        cuentasPorPagar.slice(0, 2).map((cxp) => (
+                            <span
+                                key={cxp.id_compra}
+                                style={{
+                                    backgroundColor: PALETA.arenaClara,
+                                    borderRadius: '8px',
+                                    padding: '4px 10px',
+                                    fontSize: '12px',
+                                    fontWeight: '600',
+                                    color: PALETA.cafeOscuro
+                                }}
+                            >
+                                {cxp.numero_factura} · {cxp.proveedor_empresa}:{' '}
+                                <strong style={{ color: PALETA.granate }}>
+                                    ${Number(cxp.monto_pendiente).toFixed(2)}
+                                </strong>
+                            </span>
+                        ))
+                    )}
+                </div>
+
+                <button
+                    type="button"
+                    style={estiloBotonSecundario}
+                    onClick={() => setTab('historial')}
+                >
+                    Ver Cuentas
+                </button>
+            </div>
+
+            {/* NAVEGACIÓN DE PESTAÑAS */}
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button type="button" style={estiloPestana(tab === 'compra')} onClick={() => setTab('compra')}>
                     Registrar Compra
                 </button>
@@ -332,38 +576,62 @@ export default function ModuloComprasProveedores() {
                 </button>
             </div>
 
-            {/* Alerta de éxito o error */}
+            {/* ALERTA DE ÉXITO O ERROR */}
             {mensaje && (
                 <div
                     style={{
-                        padding: '12px',
-                        marginBottom: '18px',
-                        borderRadius: '8px',
+                        padding: '12px 16px',
+                        borderRadius: '10px',
                         border: `1px solid ${mensaje.tipo === 'exito' ? PALETA.exitoTexto : PALETA.granate}`,
                         backgroundColor: mensaje.tipo === 'exito' ? PALETA.exitoFondo : PALETA.errorFondo,
                         color: mensaje.tipo === 'exito' ? PALETA.exitoTexto : PALETA.errorTexto,
-                        fontWeight: '500'
+                        fontWeight: '600'
                     }}
                 >
                     {mensaje.texto}
                 </div>
             )}
 
-            {/* 1. FORMULARIO DE COMPRA */}
-            {tab === 'compra' && (
-                <form
-                    onSubmit={handleGuardarCompra}
-                    style={{
-                        backgroundColor: PALETA.blancoSuave,
-                        padding: '18px',
-                        borderRadius: '10px',
-                        border: `1px solid ${PALETA.arena}`
-                    }}
-                >
-                    <h3 style={{ marginTop: 0, color: PALETA.cafeOscuro }}>Nueva Factura de Compra</h3>
+            {/* ZONA INFERIOR DISTRIBUIDA EN 2 COLUMNAS */}
+            <div
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
+                    gap: '18px',
+                    alignItems: 'start'
+                }}
+            >
+                {/* COLUMNA IZQUIERDA: 1. NUEVA FACTURA DE COMPRA */}
+                <form onSubmit={handleGuardarCompra} style={estiloTarjeta}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: '14px',
+                            borderBottom: `1px solid ${PALETA.arena}`,
+                            paddingBottom: '10px'
+                        }}
+                    >
+                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: PALETA.granate }}>
+                            1. NUEVA FACTURA DE COMPRA
+                        </h3>
+                        <span
+                            style={{
+                                backgroundColor: PALETA.arenaClara,
+                                color: PALETA.cafeOscuro,
+                                padding: '3px 9px',
+                                borderRadius: '6px',
+                                fontSize: '11px',
+                                fontWeight: '700'
+                            }}
+                        >
+                            {sucursalActivaTexto}
+                        </span>
+                    </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-                        <label style={{ fontWeight: '500' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px' }}>
+                        <label style={{ fontSize: '13px', fontWeight: '600' }}>
                             Proveedor:
                             <select
                                 style={estiloCampo}
@@ -380,19 +648,7 @@ export default function ModuloComprasProveedores() {
                             </select>
                         </label>
 
-                        <label style={{ fontWeight: '500' }}>
-                            Sucursal:
-                            <select
-                                style={estiloCampo}
-                                value={formCompra.id_sucursal}
-                                onChange={(e) => setFormCompra({ ...formCompra, id_sucursal: e.target.value })}
-                            >
-                                <option value={1}>Sucursal Escalón (1)</option>
-                                <option value={2}>Sucursal Santa Elena (2)</option>
-                            </select>
-                        </label>
-
-                        <label style={{ fontWeight: '500' }}>
+                        <label style={{ fontSize: '13px', fontWeight: '600' }}>
                             N° Factura / Documento:
                             <input
                                 type="text"
@@ -404,7 +660,7 @@ export default function ModuloComprasProveedores() {
                             />
                         </label>
 
-                        <label style={{ fontWeight: '500' }}>
+                        <label style={{ fontSize: '13px', fontWeight: '600' }}>
                             Fecha de Compra:
                             <input
                                 type="date"
@@ -414,7 +670,7 @@ export default function ModuloComprasProveedores() {
                             />
                         </label>
 
-                        <label style={{ fontWeight: '500' }}>
+                        <label style={{ fontSize: '13px', fontWeight: '600' }}>
                             Días de Crédito (opcional):
                             <input
                                 type="number"
@@ -426,7 +682,7 @@ export default function ModuloComprasProveedores() {
                             />
                         </label>
 
-                        <label style={{ fontWeight: '500' }}>
+                        <label style={{ fontSize: '13px', fontWeight: '600' }}>
                             Estado de Pago:
                             <select
                                 style={estiloCampo}
@@ -439,7 +695,10 @@ export default function ModuloComprasProveedores() {
                         </label>
                     </div>
 
-                    <h4 style={{ marginTop: '20px', color: PALETA.cafeOscuro }}>Detalle de Insumos / Productos</h4>
+                    <h4 style={{ margin: '16px 0 10px', fontSize: '14px', fontWeight: '700', color: PALETA.cafeOscuro }}>
+                        Detalle de Insumos / Productos
+                    </h4>
+
                     {items.map((item, idx) => {
                         const subtotal = ((Number(item.cantidad) || 0) * (Number(item.costo_unitario) || 0)).toFixed(2);
                         return (
@@ -448,13 +707,16 @@ export default function ModuloComprasProveedores() {
                                 style={{
                                     display: 'flex',
                                     gap: '8px',
-                                    marginBottom: '10px',
+                                    marginBottom: '8px',
                                     alignItems: 'center',
-                                    flexWrap: 'wrap'
+                                    flexWrap: 'wrap',
+                                    backgroundColor: PALETA.arenaClara,
+                                    padding: '8px',
+                                    borderRadius: '8px'
                                 }}
                             >
                                 <select
-                                    style={estiloInputInline}
+                                    style={{ ...estiloInputInline, flex: '1 1 170px' }}
                                     value={item.id_producto}
                                     onChange={(e) => cambiarLinea(idx, 'id_producto', e.target.value)}
                                     required
@@ -471,7 +733,7 @@ export default function ModuloComprasProveedores() {
                                     type="number"
                                     step="0.001"
                                     min="0.001"
-                                    style={{ ...estiloInputInline, width: '130px' }}
+                                    style={{ ...estiloInputInline, width: '105px' }}
                                     placeholder="Cantidad"
                                     value={item.cantidad}
                                     onChange={(e) => cambiarLinea(idx, 'cantidad', e.target.value)}
@@ -482,14 +744,16 @@ export default function ModuloComprasProveedores() {
                                     type="number"
                                     step="0.0001"
                                     min="0"
-                                    style={{ ...estiloInputInline, width: '140px' }}
-                                    placeholder="Costo unitario"
+                                    style={{ ...estiloInputInline, width: '115px' }}
+                                    placeholder="Costo unit."
                                     value={item.costo_unitario}
                                     onChange={(e) => cambiarLinea(idx, 'costo_unitario', e.target.value)}
                                     required
                                 />
 
-                                <span style={{ fontWeight: '600', color: PALETA.granate }}>Subtotal: ${subtotal}</span>
+                                <span style={{ fontSize: '12px', fontWeight: '700', color: PALETA.granate }}>
+                                    ${subtotal}
+                                </span>
 
                                 {items.length > 1 && (
                                     <button type="button" style={estiloBotonSuave} onClick={() => eliminarLinea(idx)}>
@@ -500,220 +764,312 @@ export default function ModuloComprasProveedores() {
                         );
                     })}
 
-                    <button type="button" style={estiloBotonSecundario} onClick={agregarLinea}>
-                        + Agregar línea
-                    </button>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '12px' }}>
+                        <button type="button" style={estiloBotonSecundario} onClick={agregarLinea}>
+                            + Agregar línea
+                        </button>
 
-                    <div
-                        style={{
-                            marginTop: '16px',
-                            padding: '10px 14px',
-                            borderRadius: '8px',
-                            backgroundColor: PALETA.arena,
-                            color: PALETA.cafeOscuro
-                        }}
-                    >
-                        <strong>Total de la compra: ${totalCalculado.toFixed(2)}</strong>
+                        <div
+                            style={{
+                                padding: '8px 14px',
+                                borderRadius: '8px',
+                                backgroundColor: PALETA.arena,
+                                color: PALETA.cafeOscuro,
+                                fontWeight: '800',
+                                fontSize: '14px'
+                            }}
+                        >
+                            Total: ${totalCalculado.toFixed(2)}
+                        </div>
                     </div>
 
-                    <button type="submit" disabled={cargando} style={{ ...estiloBotonPrimario, marginTop: '14px' }}>
+                    <button
+                        type="submit"
+                        disabled={cargando}
+                        style={{ ...estiloBotonPrimario, width: '100%', marginTop: '14px' }}
+                    >
                         {cargando ? 'Guardando...' : 'Registrar Compra'}
                     </button>
                 </form>
-            )}
 
-            {/* 2. HISTORIAL DE COMPRAS Y CUENTAS POR PAGAR */}
-            {tab === 'historial' && (
-                <div>
-                    <h3 style={{ color: PALETA.cafeOscuro }}>Cuentas por Pagar (Pendientes)</h3>
-                    <table border="1" cellPadding="8" style={estiloTabla}>
-                        <thead>
-                            <tr style={estiloEncabezadoTabla}>
-                                <th>Factura</th>
-                                <th>Proveedor</th>
-                                <th>Emisión</th>
-                                <th>Vencimiento</th>
-                                <th>Monto Pendiente</th>
-                                <th>Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {cuentasPorPagar.length === 0 ? (
-                                <tr>
-                                    <td colSpan="6">No hay cuentas por pagar pendientes.</td>
-                                </tr>
-                            ) : (
-                                cuentasPorPagar.map((cxp) => (
-                                    <tr key={cxp.id_compra}>
-                                        <td>{cxp.numero_factura}</td>
-                                        <td>{cxp.proveedor_empresa}</td>
-                                        <td>{String(cxp.fecha_compra).slice(0, 10)}</td>
-                                        <td>{String(cxp.fecha_vencimiento).slice(0, 10)}</td>
-                                        <td>${Number(cxp.monto_pendiente).toFixed(2)}</td>
-                                        <td>
-                                            <button
-                                                type="button"
-                                                style={estiloBotonPrimario}
-                                                onClick={() => handleMarcarPagada(cxp.id_compra)}
-                                            >
-                                                Marcar PAGADA
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-
-                    <h3 style={{ color: PALETA.cafeOscuro }}>Historial General de Compras</h3>
-                    <table border="1" cellPadding="8" style={estiloTabla}>
-                        <thead>
-                            <tr style={estiloEncabezadoTabla}>
-                                <th>ID</th>
-                                <th>Factura</th>
-                                <th>Proveedor</th>
-                                <th>Fecha</th>
-                                <th>Vencimiento</th>
-                                <th>Estado</th>
-                                <th>Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {compras.map((c) => (
-                                <tr key={c.id_compra}>
-                                    <td>{c.id_compra}</td>
-                                    <td>{c.numero_factura}</td>
-                                    <td>{c.proveedor_empresa || '-'}</td>
-                                    <td>{String(c.fecha_compra).slice(0, 10)}</td>
-                                    <td>{String(c.fecha_vencimiento).slice(0, 10)}</td>
-                                    <td style={{ fontWeight: '600', color: c.estado_pago === 'PAGADA' ? PALETA.exitoTexto : PALETA.terracota }}>
-                                        {c.estado_pago}
-                                    </td>
-                                    <td>${Number(c.total).toFixed(2)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-
-            {/* 3. CRUD DE LOS PROVEEDORES */}
-            {tab === 'proveedores' && (
-                <div>
-                    <h3 style={{ color: PALETA.cafeOscuro }}>
-                        {editandoId ? `Editar Proveedor #${editandoId}` : 'Registrar Proveedor'}
-                    </h3>
-                    <form
-                        onSubmit={handleGuardarProveedor}
-                        style={{
-                            display: 'flex',
-                            gap: '8px',
-                            flexWrap: 'wrap',
-                            marginBottom: '20px',
-                            backgroundColor: PALETA.blancoSuave,
-                            padding: '14px',
-                            borderRadius: '10px',
-                            border: `1px solid ${PALETA.arena}`
-                        }}
-                    >
-                        <input
-                            type="text"
-                            style={estiloInputInline}
-                            placeholder="Empresa *"
-                            value={formProveedor.empresa}
-                            onChange={(e) => setFormProveedor({ ...formProveedor, empresa: e.target.value })}
-                            required
-                        />
-                        <input
-                            type="text"
-                            style={estiloInputInline}
-                            placeholder="NIT *"
-                            value={formProveedor.nit}
-                            onChange={(e) => setFormProveedor({ ...formProveedor, nit: e.target.value })}
-                            required
-                        />
-                        <input
-                            type="text"
-                            style={estiloInputInline}
-                            placeholder="NRC"
-                            value={formProveedor.nrc}
-                            onChange={(e) => setFormProveedor({ ...formProveedor, nrc: e.target.value })}
-                        />
-                        <input
-                            type="text"
-                            style={estiloInputInline}
-                            placeholder="Teléfono"
-                            value={formProveedor.telefono}
-                            onChange={(e) => setFormProveedor({ ...formProveedor, telefono: e.target.value })}
-                        />
-                        <input
-                            type="number"
-                            min="0"
-                            style={{ ...estiloInputInline, width: '120px' }}
-                            placeholder="Días crédito"
-                            value={formProveedor.dias_credito}
-                            onChange={(e) => setFormProveedor({ ...formProveedor, dias_credito: e.target.value })}
-                        />
-                        <button type="submit" disabled={cargando} style={estiloBotonPrimario}>
-                            {editandoId ? 'Actualizar' : 'Guardar'}
-                        </button>
-                        {editandoId && (
-                            <button
-                                type="button"
-                                style={estiloBotonSuave}
-                                onClick={() => {
-                                    setEditandoId(null);
-                                    setFormProveedor({ empresa: '', telefono: '', nrc: '', nit: '', dias_credito: 15 });
+                {/* COLUMNA DERECHA: 2. PROVEEDORES / HISTORIAL Y CUENTAS POR PAGAR */}
+                <div style={estiloTarjeta}>
+                    {tab === 'proveedores' && (
+                        <div>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    marginBottom: '14px',
+                                    borderBottom: `1px solid ${PALETA.arena}`,
+                                    paddingBottom: '10px'
                                 }}
                             >
-                                Cancelar
-                            </button>
-                        )}
-                    </form>
+                                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: PALETA.granate }}>
+                                    2. {editandoId ? `EDITAR PROVEEDOR #${editandoId}` : 'GESTIÓN DE PROVEEDORES'}
+                                </h3>
+                                <span style={{ fontSize: '12px', fontWeight: '700', color: PALETA.terracota }}>
+                                    {proveedores.length} registrados
+                                </span>
+                            </div>
 
-                    <table border="1" cellPadding="8" style={estiloTabla}>
-                        <thead>
-                            <tr style={estiloEncabezadoTabla}>
-                                <th>ID</th>
-                                <th>Empresa</th>
-                                <th>NIT</th>
-                                <th>NRC</th>
-                                <th>Teléfono</th>
-                                <th>Días Crédito</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {proveedores.map((prov) => (
-                                <tr key={prov.id_proveedor}>
-                                    <td>{prov.id_proveedor}</td>
-                                    <td>{prov.empresa}</td>
-                                    <td>{prov.nit}</td>
-                                    <td>{prov.nrc || '-'}</td>
-                                    <td>{prov.telefono || '-'}</td>
-                                    <td>{prov.dias_credito}</td>
-                                    <td>
-                                        <button
-                                            type="button"
-                                            style={{ ...estiloBotonSecundario, marginRight: '6px' }}
-                                            onClick={() => iniciarEdicionProveedor(prov)}
-                                        >
-                                            Editar
-                                        </button>
+                            <form
+                                onSubmit={handleGuardarProveedor}
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                                    gap: '8px',
+                                    marginBottom: '16px'
+                                }}
+                            >
+                                <input
+                                    type="text"
+                                    style={estiloInputInline}
+                                    placeholder="Empresa *"
+                                    value={formProveedor.empresa}
+                                    onChange={(e) => setFormProveedor({ ...formProveedor, empresa: e.target.value })}
+                                    required
+                                />
+                                <input
+                                    type="text"
+                                    style={estiloInputInline}
+                                    placeholder="NIT *"
+                                    value={formProveedor.nit}
+                                    onChange={(e) => setFormProveedor({ ...formProveedor, nit: e.target.value })}
+                                    required
+                                />
+                                <input
+                                    type="text"
+                                    style={estiloInputInline}
+                                    placeholder="NRC"
+                                    value={formProveedor.nrc}
+                                    onChange={(e) => setFormProveedor({ ...formProveedor, nrc: e.target.value })}
+                                />
+                                <input
+                                    type="text"
+                                    style={estiloInputInline}
+                                    placeholder="Teléfono"
+                                    value={formProveedor.telefono}
+                                    onChange={(e) => setFormProveedor({ ...formProveedor, telefono: e.target.value })}
+                                />
+                                <input
+                                    type="number"
+                                    min="0"
+                                    style={estiloInputInline}
+                                    placeholder="Días crédito"
+                                    value={formProveedor.dias_credito}
+                                    onChange={(e) => setFormProveedor({ ...formProveedor, dias_credito: e.target.value })}
+                                />
+
+                                <div style={{ display: 'flex', gap: '6px', gridColumn: '1 / -1' }}>
+                                    <button type="submit" disabled={cargando} style={estiloBotonPrimario}>
+                                        {editandoId ? 'Actualizar' : 'Guardar'}
+                                    </button>
+                                    {editandoId && (
                                         <button
                                             type="button"
                                             style={estiloBotonSuave}
-                                            onClick={() => handleEliminarProveedor(prov.id_proveedor)}
+                                            onClick={() => {
+                                                setEditandoId(null);
+                                                setFormProveedor({ empresa: '', telefono: '', nrc: '', nit: '', dias_credito: 15 });
+                                            }}
                                         >
-                                            Eliminar
+                                            Cancelar
                                         </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                    )}
+                                </div>
+                            </form>
+
+                            <div style={{ overflowX: 'auto' }}>
+                                <table cellPadding="7" style={estiloTabla}>
+                                    <thead>
+                                        <tr style={estiloEncabezadoTabla}>
+                                            <th>Empresa</th>
+                                            <th>NIT</th>
+                                            <th>Crédito</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {proveedores.map((prov) => (
+                                            <tr key={prov.id_proveedor} style={{ borderBottom: `1px solid ${PALETA.arena}` }}>
+                                                <td style={{ fontWeight: '600' }}>{prov.empresa}</td>
+                                                <td>{prov.nit}</td>
+                                                <td>{prov.dias_credito}d</td>
+                                                <td>
+                                                    <button
+                                                        type="button"
+                                                        style={{ ...estiloBotonSecundario, padding: '5px 9px', fontSize: '12px', marginRight: '5px' }}
+                                                        onClick={() => iniciarEdicionProveedor(prov)}
+                                                    >
+                                                        Editar
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        style={{ ...estiloBotonSuave, padding: '5px 9px', fontSize: '12px' }}
+                                                        onClick={() => handleEliminarProveedor(prov.id_proveedor)}
+                                                    >
+                                                        Eliminar
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {tab === 'historial' && (
+                        <div>
+                            <h3 style={{ marginTop: 0, fontSize: '16px', fontWeight: '800', color: PALETA.granate }}>
+                                2. CUENTAS POR PAGAR (PENDIENTES)
+                            </h3>
+
+                            <div style={{ overflowX: 'auto', marginBottom: '18px' }}>
+                                <table cellPadding="7" style={estiloTabla}>
+                                    <thead>
+                                        <tr style={estiloEncabezadoTabla}>
+                                            <th>Factura</th>
+                                            <th>Proveedor</th>
+                                            <th>Vence</th>
+                                            <th>Pendiente</th>
+                                            <th>Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {cuentasPorPagar.length === 0 ? (
+                                            <tr>
+                                                <td colSpan="5">No hay cuentas por pagar pendientes.</td>
+                                            </tr>
+                                        ) : (
+                                            cuentasPorPagar.map((cxp) => (
+                                                <tr key={cxp.id_compra} style={{ borderBottom: `1px solid ${PALETA.arena}` }}>
+                                                    <td>{cxp.numero_factura}</td>
+                                                    <td>{cxp.proveedor_empresa}</td>
+                                                    <td>{String(cxp.fecha_vencimiento).slice(0, 10)}</td>
+                                                    <td style={{ fontWeight: '700' }}>
+                                                        ${Number(cxp.monto_pendiente).toFixed(2)}
+                                                    </td>
+                                                    <td>
+                                                        <button
+                                                            type="button"
+                                                            style={{ ...estiloBotonPrimario, padding: '5px 10px', fontSize: '12px' }}
+                                                            onClick={() => handleMarcarPagada(cxp.id_compra)}
+                                                        >
+                                                            Marcar PAGADA
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: PALETA.cafeOscuro }}>
+                                HISTORIAL GENERAL DE COMPRAS
+                            </h3>
+
+                            <div style={{ overflowX: 'auto' }}>
+                                <table cellPadding="7" style={estiloTabla}>
+                                    <thead>
+                                        <tr style={estiloEncabezadoTabla}>
+                                            <th>Factura</th>
+                                            <th>Proveedor</th>
+                                            <th>Fecha</th>
+                                            <th>Estado</th>
+                                            <th>Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {compras.map((c) => (
+                                            <tr key={c.id_compra} style={{ borderBottom: `1px solid ${PALETA.arena}` }}>
+                                                <td>{c.numero_factura}</td>
+                                                <td>{c.proveedor_empresa || '-'}</td>
+                                                <td>{String(c.fecha_compra).slice(0, 10)}</td>
+                                                <td
+                                                    style={{
+                                                        fontWeight: '700',
+                                                        color: c.estado_pago === 'PAGADA' ? PALETA.exitoTexto : PALETA.terracota
+                                                    }}
+                                                >
+                                                    {c.estado_pago}
+                                                </td>
+                                                <td>${Number(c.total).toFixed(2)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {tab === 'compra' && (
+                        <div>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    marginBottom: '12px',
+                                    borderBottom: `1px solid ${PALETA.arena}`,
+                                    paddingBottom: '10px'
+                                }}
+                            >
+                                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: PALETA.granate }}>
+                                    2. RESUMEN RÁPIDO · PROVEEDORES
+                                </h3>
+                                <button
+                                    type="button"
+                                    style={estiloBotonSuave}
+                                    onClick={() => setTab('proveedores')}
+                                >
+                                    Administrar todos
+                                </button>
+                            </div>
+
+                            <div style={{ overflowX: 'auto' }}>
+                                <table cellPadding="7" style={estiloTabla}>
+                                    <thead>
+                                        <tr style={estiloEncabezadoTabla}>
+                                            <th>Empresa</th>
+                                            <th>NIT</th>
+                                            <th>Crédito</th>
+                                            <th>Editar</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {proveedores.length === 0 ? (
+                                            <tr>
+                                                <td colSpan="4">Aún no hay proveedores cargados.</td>
+                                            </tr>
+                                        ) : (
+                                            proveedores.map((prov) => (
+                                                <tr key={prov.id_proveedor} style={{ borderBottom: `1px solid ${PALETA.arena}` }}>
+                                                    <td style={{ fontWeight: '600' }}>{prov.empresa}</td>
+                                                    <td>{prov.nit}</td>
+                                                    <td>{prov.dias_credito}d</td>
+                                                    <td>
+                                                        <button
+                                                            type="button"
+                                                            style={{ ...estiloBotonSecundario, padding: '5px 9px', fontSize: '12px' }}
+                                                            onClick={() => iniciarEdicionProveedor(prov)}
+                                                        >
+                                                            Editar
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
                 </div>
-            )}
+            </div>
         </div>
     );
 }
