@@ -113,3 +113,13 @@ GO
 INSERT INTO Planilla (id_sucursal, periodo_inicio, periodo_fin, fecha_pago, total, boletas_json) VALUES
 (1, '2026-11-01', '2026-11-15', '2026-11-15', 968.37, N'[{"id_empleado": 1, "nombre": "Carlos Andrés Méndez Rivera", "cargo": "GERENTE", "salario_quincenal": 600.0, "isss": 15.0, "afp": 43.5, "isr": 43.13, "total_deducciones": 101.63, "salario_neto": 498.37}, {"id_empleado": 2, "nombre": "Valeria Sofía López Castro", "cargo": "CAJERO", "salario_quincenal": 275.0, "isss": 8.25, "afp": 19.94, "isr": 1.18, "total_deducciones": 29.37, "salario_neto": 245.63}, {"id_empleado": 3, "nombre": "Diego Alejandro Gómez Pérez", "cargo": "BARISTA", "salario_quincenal": 250.0, "isss": 7.5, "afp": 18.13, "isr": 0.0, "total_deducciones": 25.63, "salario_neto": 224.37}]');
 GO
+
+-- 10. USUARIOS DE PRUEBA (contraseñas guardadas con hash scrypt)
+-- gerente / Gerente2026!  -> Carlos Méndez, GERENTE, Sucursal 1
+-- cajero  / Cajero2026!   -> Valeria López, CAJERO, Sucursal 1 (tiene la caja abierta del seed)
+-- cajero2 / Cajero2026!   -> Andrea Hernández, CAJERO, Sucursal 2
+INSERT INTO Usuario (id_empleado, usuario, clave_hash) VALUES
+(1, N'gerente', N'scrypt$25c94daccbbd05d02d71574bddc1379d$e7519e2cadf61f29ca935b677f67c32532742e845dc74478451b1453a6fc8fd3659c57df1c6989f3d639009539d9b9176b55aeac03f4319a0f61d351bb689e5d'),
+(2, N'cajero',  N'scrypt$c7d5c35b7b5650c97875ec315eeb852b$d4099fc66f8a3e88b5f6afed830d503e5d569a84cd5b579c123fd863b8835a37978e0bd3786e1725177670c270d45c143c4a1ca16f5afb4a2620c237773e8ed2'),
+(4, N'cajero2', N'scrypt$506695062d351354ff0d10292f1069bc$82be9f3ace06cad8d8d3e4d2b1153198c1312b27d040df4195e7cf4e4846b2173bedd85f55923c83ab8d5742173edc27d1dbd2f399559baf89792f1080a01889');
+GO
