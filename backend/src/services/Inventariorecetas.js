@@ -380,15 +380,31 @@ class Inventariorecetas {
         return result.recordset;
     }
 
-    async obtenerReceta(idProducto) {
+    async obtenerReceta(idProducto, idSucursal = null) {
         const pool = await getPool();
-        const result = await pool.request()
-            .input('id_producto', sql.Int, idProducto)
-            .query(`
+        const request = pool.request()
+            .input('id_producto', sql.Int, idProducto);
+
+        let filtroSucursal = '';
+        if (idSucursal !== null && idSucursal !== undefined) {
+            request.input('id_sucursal', sql.Int, idSucursal);
+            filtroSucursal = `
+                AND p.id_sucursal = @id_sucursal
+                AND EXISTS (
+                    SELECT 1
+                    FROM Productos elaborado
+                    WHERE elaborado.id_producto = r.id_producto_elaborado
+                      AND elaborado.id_sucursal = @id_sucursal
+                )
+            `;
+        }
+
+        const result = await request.query(`
                 SELECT r.id_receta, r.id_producto_elaborado, r.id_insumo, r.cantidad_requerida, p.nombre, p.unidad, p.id_sucursal, p.activo
                 FROM Recetas r
                 INNER JOIN Productos p ON r.id_insumo = p.id_producto
                 WHERE r.id_producto_elaborado = @id_producto
+                ${filtroSucursal}
             `);
 
         return result.recordset;

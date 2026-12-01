@@ -9,7 +9,13 @@ const {
 } = require('../controllers/CajaControllers');
 
 router.get('/', verificarToken, permitirRoles('GERENTE'), listarCajas);
-router.get('/activa/:id_sucursal', verificarToken, permitirRoles('GERENTE', 'CAJERO'), cajaActiva);
+router.get(
+  '/activa/:id_sucursal',
+  verificarToken,
+  permitirRoles('GERENTE', 'CAJERO'),
+  restringirSucursal,
+  cajaActiva
+);
 router.post('/abrir', verificarToken, permitirRoles('GERENTE', 'CAJERO'), restringirSucursal, abrirCaja);
 router.put('/cerrar/:id_caja', verificarToken, permitirRoles('GERENTE', 'CAJERO'), cerrarCaja);
 

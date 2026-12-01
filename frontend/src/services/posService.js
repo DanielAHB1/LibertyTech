@@ -1,7 +1,5 @@
 import { solicitud } from "../rrhh_login_pantalla-caja/services/http.js";
 
-const API_BASE = "/api/productos";
-
 export const posService = {
   // Consulta los productos disponibles de una sucursal.
   async obtenerProductos(idSucursal = 1) {
@@ -9,23 +7,7 @@ export const posService = {
       throw new Error("La sucursal seleccionada no es válida");
     }
 
-    const response = await fetch(
-      `${API_BASE}?id_sucursal=${idSucursal}`,
-      {
-        method: "GET",
-        headers: { Accept: "application/json" },
-      },
-    );
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(
-        data.mensaje ||
-          `Error HTTP ${response.status} al cargar productos`,
-      );
-    }
-
+    const data = await solicitud(`/productos?id_sucursal=${idSucursal}`);
     return data.productos || [];
   },
 
@@ -35,27 +17,13 @@ export const posService = {
       throw new Error("La sucursal seleccionada no es válida");
     }
 
-    const response = await fetch(
-      `/api/caja/activa/${idSucursal}`,
-      {
-        method: "GET",
-        headers: { Accept: "application/json" },
-      },
-    );
-
-    const data = await response.json().catch(() => ({}));
-
-    if (response.status === 404) {
-      return null;
+    try {
+      const data = await solicitud(`/caja/activa/${idSucursal}`);
+      return data.caja || null;
+    } catch (error) {
+      if (error.estado === 404) return null;
+      throw error;
     }
-
-    if (!response.ok) {
-      throw new Error(
-        data.mensaje || "Error al consultar la caja",
-      );
-    }
-
-    return data.caja;
   },
 
   // Envía una venta usando el contrato existente del backend.

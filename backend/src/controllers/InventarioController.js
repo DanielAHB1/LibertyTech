@@ -124,7 +124,17 @@ class InventarioController {
                 });
             }
 
-            const ingredientes = await Inventariorecetas.obtenerReceta(idProducto);
+            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
+            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
+
+            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({
+                    ok: false,
+                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
+                });
+            }
+
+            const ingredientes = await Inventariorecetas.obtenerReceta(idProducto, idSucursal);
             return res.status(200).json({ ok: true, ingredientes });
         } catch (error) {
             return res.status(500).json({
