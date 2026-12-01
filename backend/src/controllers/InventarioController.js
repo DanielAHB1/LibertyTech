@@ -1,12 +1,22 @@
 const Inventariorecetas = require('../services/Inventariorecetas');
 
 class InventarioController {
+    _parseIdSucursal(req) {
+        const raw = req.query.id_sucursal ?? req.query.sucursalId;
+        if (raw === undefined || raw === null || String(raw).trim() === '') {
+            return { valido: true, valor: null };
+        }
+        const parsed = Number(raw);
+        if (!Number.isInteger(parsed) || parsed <= 0) {
+            return { valido: false, valor: null };
+        }
+        return { valido: true, valor: parsed };
+    }
+
     async obtenerEstadoInventario(req, res) {
         try {
-            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
-            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
-
-            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
+            if (!valido) {
                 return res.status(400).json({
                     ok: false,
                     mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
@@ -26,10 +36,8 @@ class InventarioController {
 
     async obtenerAlertas(req, res) {
         try {
-            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
-            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
-
-            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
+            if (!valido) {
                 return res.status(400).json({
                     ok: false,
                     mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
@@ -49,10 +57,8 @@ class InventarioController {
 
     async obtenerMovimientos(req, res) {
         try {
-            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
-            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
-
-            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
+            if (!valido) {
                 return res.status(400).json({
                     ok: false,
                     mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
@@ -93,10 +99,8 @@ class InventarioController {
 
     async obtenerProductosElaborados(req, res) {
         try {
-            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
-            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
-
-            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
+            if (!valido) {
                 return res.status(400).json({
                     ok: false,
                     mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
@@ -110,6 +114,42 @@ class InventarioController {
                 ok: false,
                 mensaje: 'Error al obtener los productos elaborados',
                 detalle: error.message
+            });
+        }
+    }
+
+    async crearProductoCatalogo(req, res) {
+        try {
+            const creado = await Inventariorecetas.crearProductoCatalogo(req.body);
+            return res.status(201).json({ ok: true, producto: creado });
+        } catch (error) {
+            return res.status(400).json({
+                ok: false,
+                mensaje: error.message || 'Error al crear el producto.'
+            });
+        }
+    }
+
+    async actualizarProducto(req, res) {
+        try {
+            const actualizado = await Inventariorecetas.actualizarProducto(req.params.idProducto, req.body);
+            return res.status(200).json({ ok: true, producto: actualizado });
+        } catch (error) {
+            return res.status(400).json({
+                ok: false,
+                mensaje: error.message || 'Error al actualizar el producto.'
+            });
+        }
+    }
+
+    async desactivarProducto(req, res) {
+        try {
+            const desactivado = await Inventariorecetas.desactivarProducto(req.params.idProducto);
+            return res.status(200).json({ ok: true, producto: desactivado });
+        } catch (error) {
+            return res.status(400).json({
+                ok: false,
+                mensaje: error.message || 'Error al desactivar el producto.'
             });
         }
     }
@@ -158,7 +198,8 @@ class InventarioController {
                 msm.includes('no existe') ||
                 msm.includes('misma sucursal') ||
                 msm.includes('debe ser de tipo') ||
-                msm.includes('desactivado');
+                msm.includes('desactivado') ||
+                msm.includes('invalidos');
 
             return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msm });
         }
