@@ -1,94 +1,114 @@
-
 const NominaService = require('../services/NominaService');
 
 class NominaController {
+  
+  // Genera una nueva planilla.
 
-    async generar(req, res) {
-        try {
-            const {
-                id_sucursal,
-                periodo_inicio,
-                periodo_fin,
-                fecha_pago
-            } = req.body;
+  async generar(req, res) {
+    try {
+      const {
+        id_sucursal,
+        periodo_inicio,
+        periodo_fin,
+        fecha_pago
+      } = req.body || {};
 
-            if (
-                !id_sucursal ||
-                !periodo_inicio ||
-                !periodo_fin ||
-                !fecha_pago
-            ) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'Debes enviar todos los datos de la planilla.'
-                });
-            }
+      if (!id_sucursal || !periodo_inicio || !periodo_fin || !fecha_pago) {
+        return res.status(400).json({
+          ok: false,
+          mensaje: 'Debes enviar id_sucursal, periodo_inicio, periodo_fin y fecha_pago.'
+        });
+      }
 
-            const planilla = await NominaService.generarPlanilla({
-                id_sucursal,
-                periodo_inicio,
-                periodo_fin,
-                fecha_pago
-            });
+      const planilla = await NominaService.generarPlanilla({
+        id_sucursal,
+        periodo_inicio,
+        periodo_fin,
+        fecha_pago
+      });
 
-            return res.status(201).json({
-                ok: true,
-                mensaje: 'Planilla generada correctamente.',
-                planilla
-            });
+      return res.status(201).json({
+        ok: true,
+        mensaje: 'Planilla generada correctamente.',
+        planilla
+      });
 
-        } catch (error) {
-            if (error.statusCode === 409) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: error.message
-                });
-            }
+    } catch (error) {
+      const status = error.statusCode || 500;
 
-            if (error.statusCode === 400) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: error.message
-                });
-            }
+      if (status === 500) {
+        console.error('Error al generar nómina:', error);
+      }
 
-            console.error('Error al generar nómina:', error.message);
-
-            return res.status(500).json({
-                ok: false,
-                mensaje: 'No fue posible generar la planilla por un error interno.'
-            });
-        }
+      return res.status(status).json({
+        ok: false,
+        mensaje: status === 500
+          ? 'No fue posible generar la planilla por un error interno.'
+          : error.message
+      });
     }
+  }
 
-    async listar(req, res) {
-        try {
-            const planillas = await NominaService.obtenerPlanillas(
-                req.query.id_sucursal
-            );
+  // Consulta todas las planillas o las de una sucursal específica.
 
-            return res.status(200).json({
-                ok: true,
-                cantidad: planillas.length,
-                planillas
-            });
+  async listar(req, res) {
+    try {
+      const planillas = await NominaService.obtenerPlanillas(
+        req.query.id_sucursal
+      );
 
-        } catch (error) {
-            if (error.message && error.message.includes('id_sucursal')) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: error.message
-                });
-            }
+      return res.status(200).json({
+        ok: true,
+        cantidad: planillas.length,
+        planillas
+      });
 
-            console.error('Error al consultar nómina:', error.message);
+    } catch (error) {
+      const status = error.statusCode ||
+        (error.message.includes('id_sucursal') ? 400 : 500);
 
-            return res.status(500).json({
-                ok: false,
-                mensaje: 'No fue posible consultar las planillas.'
-            });
-        }
+      if (status === 500) {
+        console.error('Error al consultar nómina:', error);
+      }
+
+      return res.status(status).json({
+        ok: false,
+        mensaje: status === 500
+          ? 'No fue posible consultar las planillas.'
+          : error.message
+      });
     }
+  }
+
+  // Consulta la boleta de un empleado dentro de una planilla.
+
+  async obtenerBoleta(req, res) {
+    try {
+      const resultado = await NominaService.obtenerBoletaIndividual(
+        req.params.idPlanilla,
+        req.params.idEmpleado
+      );
+
+      return res.status(200).json({
+        ok: true,
+        ...resultado
+      });
+
+    } catch (error) {
+      const status = error.statusCode || 500;
+
+      if (status === 500) {
+        console.error('Error al consultar boleta:', error);
+      }
+
+      return res.status(status).json({
+        ok: false,
+        mensaje: status === 500
+          ? 'No fue posible consultar la boleta.'
+          : error.message
+      });
+    }
+  }
 }
 
 module.exports = new NominaController();

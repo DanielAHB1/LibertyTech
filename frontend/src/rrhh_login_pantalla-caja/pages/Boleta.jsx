@@ -1,23 +1,34 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { obtenerPlanilla } from "../services/rrhhApi.js";
+import { obtenerBoleta } from "../services/rrhhApi.js";
 import { aDinero, aFecha } from "../utils/formato.js";
 import { Cargando, ErrorCarga, Vacio } from "../components/Estados.jsx";
 
 export default function Boleta() {
   const { id, idEmpleado } = useParams();
-  const [datos, setDatos] = useState(null);
-  const [error, setError] = useState("");
+  const [estado, setEstado] = useState({ clave: "", datos: null, error: "" });
+  const clave = `${id}:${idEmpleado}`;
 
   useEffect(() => {
-    obtenerPlanilla(id).then(setDatos).catch((e) => setError(e.message));
-  }, [id]);
+    let vigente = true;
+    obtenerBoleta(id, idEmpleado)
+      .then((resultado) => {
+        if (vigente) setEstado({ clave, datos: resultado, error: "" });
+      })
+      .catch((e) => {
+        if (vigente) setEstado({ clave, datos: null, error: e.message });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [id, idEmpleado, clave]);
 
+  const datos = estado.clave === clave ? estado.datos : null;
+  const error = estado.clave === clave ? estado.error : "";
   if (error) return <div className="o7-pagina"><ErrorCarga texto={error} /></div>;
   if (!datos) return <div className="o7-pagina"><Cargando texto="Cargando boleta..." /></div>;
 
-  const { planilla = {}, boletas } = datos;
-  const b = boletas.find((x) => String(x.id_empleado) === String(idEmpleado));
+  const { planilla = {}, boleta: b } = datos;
   if (!b) return <div className="o7-pagina"><Vacio titulo="Boleta no encontrada" texto="El empleado no pertenece a esta planilla." /></div>;
 
   const totalDescuentos = b.total_descuentos ?? null;

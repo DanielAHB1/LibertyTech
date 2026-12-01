@@ -23,10 +23,16 @@ CREATE TABLE Empleado (
     id_sucursal INT NOT NULL,
     nombre NVARCHAR(100) NOT NULL,
     apellido NVARCHAR(100) NOT NULL,
-    cargo NVARCHAR(30) NOT NULL CHECK (cargo IN ('GERENTE', 'BARISTA', 'CAJERO')),
+    cargo NVARCHAR(30) NOT NULL
+        CHECK (cargo IN ('GERENTE', 'BARISTA', 'CAJERO')),
     dui NVARCHAR(10) NOT NULL UNIQUE,
-    salario_mensual DECIMAL(10, 2) NOT NULL CHECK (salario_mensual >= 0),
-    CONSTRAINT FK_Empleado_Sucursal FOREIGN KEY (id_sucursal) REFERENCES Sucursal(id_sucursal)
+    salario_mensual DECIMAL(10, 2) NOT NULL
+        CHECK (salario_mensual >= 0),
+    activo BIT NOT NULL
+        CONSTRAINT DF_Empleado_activo DEFAULT (1),
+    CONSTRAINT FK_Empleado_Sucursal
+        FOREIGN KEY (id_sucursal)
+        REFERENCES Sucursal(id_sucursal)
 );
 GO
 
@@ -124,8 +130,24 @@ CREATE TABLE Productos (
     costo_unitario DECIMAL(10, 4) NOT NULL DEFAULT 0.0000,
     stock_actual DECIMAL(12, 3) NOT NULL DEFAULT 0.000,
     stock_minimo DECIMAL(12, 3) NOT NULL DEFAULT 0.000,
+    activo BIT NOT NULL DEFAULT 1,
     CONSTRAINT FK_Productos_Sucursal FOREIGN KEY (id_sucursal) REFERENCES Sucursal(id_sucursal),
     CONSTRAINT FK_Productos_Compras FOREIGN KEY (id_compra) REFERENCES Compras(id_compra)
+);
+GO
+
+CREATE TABLE Movimientos_Inventario (
+    id_movimiento INT IDENTITY(1,1) PRIMARY KEY,
+    id_sucursal INT NOT NULL,
+    id_producto INT NOT NULL,
+    tipo_movimiento NVARCHAR(20) NOT NULL CHECK (tipo_movimiento IN ('ENTRADA', 'VENTA', 'AJUSTE', 'MERMA')),
+    cantidad DECIMAL(12, 3) NOT NULL,
+    stock_anterior DECIMAL(12, 3) NOT NULL,
+    stock_nuevo DECIMAL(12, 3) NOT NULL,
+    referencia NVARCHAR(150) NULL,
+    fecha DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    CONSTRAINT FK_MovInv_Sucursal FOREIGN KEY (id_sucursal) REFERENCES Sucursal(id_sucursal),
+    CONSTRAINT FK_MovInv_Producto FOREIGN KEY (id_producto) REFERENCES Productos(id_producto)
 );
 GO
 
