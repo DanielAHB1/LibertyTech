@@ -1,5 +1,18 @@
-const ComprasyProveedores = require('../services/ComprasyProveedores');
 const ComprasService = require('../services/ComprasyProveedores');
+
+// Helper para resolver el código HTTP real (400 / 404 / 409 / 500) sin perder validaciones previas
+function resolverStatusCode(error, esDuplicado, esValidacionFallback) {
+    if (typeof error?.statusCode === 'number') {
+        return error.statusCode;
+    }
+    if (esDuplicado) {
+        return 409;
+    }
+    if (esValidacionFallback) {
+        return 400;
+    }
+    return 500;
+}
 
 class ComprasController{
 
@@ -16,11 +29,15 @@ class ComprasController{
             const esDuplicado = error.number === 2627 || error.number === 2601;
             const Validacion = 
             esDuplicado ||
-            msg.includes('invalidos') ||
-            msg.includes('invalido') ||
-            msg.includes('no existe');
+            msg.toLowerCase().includes('invalidos') ||
+            msg.toLowerCase().includes('inválido') ||
+            msg.toLowerCase().includes('invalido') ||
+            msg.toLowerCase().includes('no existe') ||
+            msg.toLowerCase().includes('pertenece a la sucursal');
 
-            return res.status(Validacion ? 400 : 500).json({
+            const status = resolverStatusCode(error, esDuplicado, Validacion);
+
+            return res.status(status).json({
                 ok: false,
                 mensaje: esDuplicado ? 'Ya existe un registro duplicado con esos datos unicos' : msg
             });
@@ -31,7 +48,7 @@ class ComprasController{
 
     async listarCompras(req, res){
         try{
-            const compras = await ComprasyProveedores.listarCompras();
+            const compras = await ComprasService.listarCompras();
             return res.status(200).json({ok: true, compras});
         } catch (error) {
             return res.status(500).json({ok: false, mensaje: 'error al obtener las compras', detalle: error.message});
@@ -56,7 +73,8 @@ class ComprasController{
         } catch (error) {
             const msg = error.message || 'Error al actualizar estado de pago';
             const esValidacion = msg.includes('válido') || msg.includes('no existe');
-            return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msg });
+            const status = resolverStatusCode(error, false, esValidacion);
+            return res.status(status).json({ ok: false, mensaje: msg });
         }
     }
 
@@ -78,8 +96,9 @@ class ComprasController{
         } catch (error) {
             const esDuplicado = error.number === 2627 || error.number === 2601;
             const msg = esDuplicado ? 'Ya existe un proveedor con ese NIT' : (error.message || 'Error al crear proveedor');
-            const esValidacion = esDuplicado || msg.includes('obligatorios');
-            return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msg });
+            const esValidacion = esDuplicado || msg.includes('obligatorios') || msg.includes('dias_credito');
+            const status = resolverStatusCode(error, esDuplicado, esValidacion);
+            return res.status(status).json({ ok: false, mensaje: msg });
         }
     }
 
@@ -92,7 +111,8 @@ class ComprasController{
             const esDuplicado = error.number === 2627 || error.number === 2601;
             const msg = esDuplicado ? 'Ya existe otro proveedor con ese NIT' : (error.message || 'Error al actualizar proveedor');
             const esValidacion = esDuplicado || msg.includes('obligatorios') || msg.includes('válido') || msg.includes('no existe');
-            return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msg });
+            const status = resolverStatusCode(error, esDuplicado, esValidacion);
+            return res.status(status).json({ ok: false, mensaje: msg });
         }
     }
 
@@ -104,10 +124,10 @@ class ComprasController{
         } catch (error) {
             const msg = error.message || 'Error al eliminar proveedor';
             const esValidacion = msg.includes('válido') || msg.includes('no existe') || msg.includes('compras registradas');
-            return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msg });
+            const status = resolverStatusCode(error, false, esValidacion);
+            return res.status(status).json({ ok: false, mensaje: msg });
         }
     }
 }
 
 module.exports = new ComprasController();
-    
