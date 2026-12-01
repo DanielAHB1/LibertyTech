@@ -1,7 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { getPool, sql } = require('../config/db');
-
-const verificarClave = (clave, claveGuardada) => clave === claveGuardada;
+const { hashPassword, verifyPassword } = require('../services/passwordService');
 
 // POST /api/auth/login
 
@@ -50,9 +49,12 @@ const login = async (req, res) => {
 
     const encontrado = result.recordset[0];
 
-    // Comprueba las credenciales.
+    // Verifica hashes scrypt y permite migrar claves antiguas en texto plano.
+    const credenciales = encontrado
+      ? await verifyPassword(clave, encontrado.clave_hash)
+      : { valid: false, needsRehash: false };
 
-    if (!encontrado || !verificarClave(clave, encontrado.clave_hash)) {
+    if (!credenciales.valid) {
       return res.status(401).json({
         ok: false,
         mensaje: 'Usuario o contraseña incorrectos'
@@ -66,6 +68,41 @@ const login = async (req, res) => {
         ok: false,
         mensaje: 'No puedes iniciar sesión porque tu usuario o empleado está desactivado'
       });
+    }
+
+    // La migración ocurre después de validar que la cuenta sigue activa.
+    if (credenciales.needsRehash) {
+      const nuevoHash = await hashPassword(clave);
+      const actualizacion = await pool
+        .request()
+        .input('id_usuario', sql.Int, encontrado.id_usuario)
+        .input('hash_anterior', sql.NVarChar(255), encontrado.clave_hash)
+        .input('hash_nuevo', sql.NVarChar(255), nuevoHash)
+        .query(`
+          UPDATE Usuario
+          SET clave_hash = @hash_nuevo
+          WHERE id_usuario = @id_usuario
+            AND clave_hash = @hash_anterior
+        `);
+
+      // Si otra solicitud migró la clave primero, valida el valor actual.
+      if (actualizacion.rowsAffected?.[0] === 0) {
+        const claveActual = await pool
+          .request()
+          .input('id_usuario', sql.Int, encontrado.id_usuario)
+          .query('SELECT clave_hash FROM Usuario WHERE id_usuario = @id_usuario');
+        const hashActual = claveActual.recordset[0]?.clave_hash;
+        const sigueVigente = hashActual
+          ? await verifyPassword(clave, hashActual)
+          : { valid: false };
+
+        if (!sigueVigente.valid) {
+          return res.status(401).json({
+            ok: false,
+            mensaje: 'Usuario o contraseña incorrectos'
+          });
+        }
+      }
     }
 
     const datosUsuario = {
