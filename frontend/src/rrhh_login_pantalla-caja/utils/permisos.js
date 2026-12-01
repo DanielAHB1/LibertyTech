@@ -11,7 +11,7 @@ export const PERMISOS = {
   },
   BARISTA: {
     inicio: "/inventario",
-    rutas: ["/inventario"],
+    rutas: ["/inventario", "/pos"],
   },
 };
 

@@ -11,7 +11,7 @@ import "./POSPage.css";
 // Se activará después de probar Login, ventas e inventario.
 const REGISTRO_VENTAS_HABILITADO = true;
 
-function POSContenido({ idSucursal, idEmpleado }) {
+function POSContenido({ idSucursal, idEmpleado, puedeCobrar }) {
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
@@ -21,7 +21,7 @@ function POSContenido({ idSucursal, idEmpleado }) {
 
   const [estadoCaja, setEstadoCaja] = useState({
     caja: null,
-    cargando: true,
+    cargando: puedeCobrar,
     error: "",
   });
 
@@ -55,6 +55,8 @@ function POSContenido({ idSucursal, idEmpleado }) {
   }, [idSucursal]);
 
   useEffect(() => {
+    if (!puedeCobrar) return;
+
     let activo = true;
 
     async function cargarCaja() {
@@ -80,7 +82,7 @@ function POSContenido({ idSucursal, idEmpleado }) {
     return () => {
       activo = false;
     };
-  }, [idSucursal]);
+  }, [idSucursal, puedeCobrar]);
 
   // Retira resultados anteriores al comenzar un nuevo pedido.
   function limpiarResultadoAnterior() {
@@ -158,7 +160,8 @@ function POSContenido({ idSucursal, idEmpleado }) {
     !estadoCaja.cargando &&
     !estadoCaja.error &&
     Boolean(estadoCaja.caja) &&
-    pedido.length > 0;
+    pedido.length > 0 &&
+    puedeCobrar;
 
   const empleadoValido =
     Number.isInteger(idEmpleado) && idEmpleado > 0;
@@ -168,7 +171,9 @@ function POSContenido({ idSucursal, idEmpleado }) {
 
   let mensajeCobro = "Pedido listo para preparar el cobro.";
 
-  if (estadoCaja.cargando) {
+  if (!puedeCobrar) {
+    mensajeCobro = "Tu rol puede tomar pedidos; el cobro lo realiza el cajero.";
+  } else if (estadoCaja.cargando) {
     mensajeCobro = "Verificando el estado de la caja...";
   } else if (estadoCaja.error) {
     mensajeCobro = "No se pudo verificar la caja.";
@@ -349,6 +354,9 @@ export default function POSPage() {
   const { usuario } = useSesion();
   const idSucursal = Number(usuario?.id_sucursal);
   const idEmpleado = Number(usuario?.id_empleado);
+  const puedeCobrar = ["GERENTE", "CAJERO"].includes(
+    String(usuario?.rol).toUpperCase()
+  );
 
   if (!Number.isInteger(idSucursal) || idSucursal <= 0) {
     return (
@@ -370,6 +378,7 @@ export default function POSPage() {
       key={`${idSucursal}-${idEmpleado}`}
       idSucursal={idSucursal}
       idEmpleado={idEmpleado}
+      puedeCobrar={puedeCobrar}
     />
   );
 }
