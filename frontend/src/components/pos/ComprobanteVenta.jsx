@@ -27,6 +27,11 @@ function ComprobanteVenta({ venta }) {
   const metodoPago =
     mediosPago[venta.metodo_pago] || venta.metodo_pago;
 
+  // Abre las opciones de impresión y guardado como PDF.
+  function imprimirComprobante() {
+    window.print();
+  }
+
   return (
     <section
       className="pos-comprobante"
@@ -77,9 +82,7 @@ function ComprobanteVenta({ venta }) {
 
       <ul className="pos-comprobante__productos">
         {(venta.detalle || []).map((item, indice) => (
-          <li
-            key={`${item.id_producto}-${indice}`}
-          >
+          <li key={`${item.id_producto}-${indice}`}>
             <div>
               <strong>{item.nombre}</strong>
               <span>
@@ -115,6 +118,20 @@ function ComprobanteVenta({ venta }) {
       <p className="pos-comprobante__nota">
         Importes y correlativo devueltos por el servidor.
       </p>
+
+      <p className="pos-comprobante__nota">
+        Comprobante académico. No constituye un DTE autorizado.
+      </p>
+
+      <div className="pos-comprobante__acciones">
+        <button
+          type="button"
+          className="pos-comprobante__imprimir"
+          onClick={imprimirComprobante}
+        >
+          Imprimir / Guardar PDF
+        </button>
+      </div>
     </section>
   );
 }

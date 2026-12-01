@@ -112,6 +112,34 @@
   text-align: center;
 }
 
+/* Acciones disponibles después de registrar la venta. */
+.pos-comprobante__acciones {
+  margin-top: 22px;
+}
+
+.pos-comprobante__imprimir {
+  width: 100%;
+  padding: 14px 20px;
+  border: none;
+  border-radius: 30px;
+  background: #5b1e2d;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.pos-comprobante__imprimir:hover {
+  background: #74283b;
+}
+
+.pos-comprobante__imprimir:focus-visible {
+  outline: 3px solid #bc6749;
+  outline-offset: 3px;
+}
+
 @media (max-width: 480px) {
   .pos-comprobante {
     padding: 22px 16px;
@@ -119,5 +147,70 @@
 
   .pos-comprobante__encabezado h2 {
     font-size: 22px;
+  }
+}
+
+/* Imprime únicamente el comprobante de la venta. */
+@media print {
+  body:has(.pos-comprobante) {
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body:has(.pos-comprobante)
+    *:not(.pos-comprobante)
+    :not(.pos-comprobante *) {
+    /* Los elementos del comprobante conservan su diseño. */
+  }
+
+  body:has(.pos-comprobante)
+    *:not(.pos-comprobante, .pos-comprobante *, :has(.pos-comprobante)) {
+    display: none !important;
+  }
+
+  body:has(.pos-comprobante) *:has(.pos-comprobante) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .pos-comprobante {
+    position: static !important;
+    width: 100% !important;
+    max-width: 720px !important;
+    box-sizing: border-box;
+    margin: 0 auto !important;
+    padding: 20px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+  }
+
+  .pos-comprobante * {
+    color: #000000 !important;
+  }
+
+  .pos-comprobante__acciones {
+    display: none !important;
+  }
+
+  .pos-comprobante__productos li,
+  .pos-comprobante__totales,
+  .pos-comprobante__encabezado {
+    break-inside: avoid;
   }
 }
