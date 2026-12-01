@@ -1,68 +1,36 @@
 const Inventariorecetas = require('../services/Inventariorecetas');
 
 class InventarioController {
-    _parseIdSucursal(req) {
-        const raw = req.query.id_sucursal ?? req.query.sucursalId;
-        if (raw === undefined || raw === null || String(raw).trim() === '') {
-            return { valido: true, valor: null };
-        }
-        const parsed = Number(raw);
-        if (!Number.isInteger(parsed) || parsed <= 0) {
-            return { valido: false, valor: null };
-        }
-        return { valido: true, valor: parsed };
-    }
 
-    async obtenerEstadoInventario(req, res) {
+    async consultarEstado(req, res) {
         try {
-            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
-            if (!valido) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
-                });
+            const idSucursal = req.query.id_sucursal ? Number(req.query.id_sucursal) : null;
+            if (req.query.id_sucursal && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({ ok: false, mensaje: 'id_sucursal debe ser un entero positivo' });
             }
 
             const estado = await Inventariorecetas.obtenerEstadoInventario(null, idSucursal);
-            return res.status(200).json({ ok: true, ...estado });
-        } catch (error) {
-            return res.status(500).json({
-                ok: false,
-                mensaje: 'Error al obtener el estado del inventario',
-                detalle: error.message
-            });
-        }
-    }
-
-    async obtenerAlertas(req, res) {
-        try {
-            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
-            if (!valido) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
-                });
-            }
-
             const alertas = await Inventariorecetas.obtenerAlertasStockMinimo(null, idSucursal);
-            return res.status(200).json({ ok: true, alertasStockMinimo: alertas });
+
+            return res.status(200).json({
+                ok: true,
+                ...estado,
+                alertasStockMinimo: alertas
+            });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
-                mensaje: 'Error al obtener las alertas de stock minimo',
+                mensaje: 'Error al consultar el inventario',
                 detalle: error.message
             });
         }
     }
 
-    async obtenerMovimientos(req, res) {
+    async consultarMovimientos(req, res) {
         try {
-            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
-            if (!valido) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
-                });
+            const idSucursal = req.query.id_sucursal ? Number(req.query.id_sucursal) : null;
+            if (req.query.id_sucursal && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({ ok: false, mensaje: 'id_sucursal debe ser un entero positivo' });
             }
 
             const movimientos = await Inventariorecetas.obtenerMovimientosInventario(idSucursal);
@@ -70,19 +38,62 @@ class InventarioController {
         } catch (error) {
             return res.status(500).json({
                 ok: false,
-                mensaje: 'Error al obtener el historial de movimientos',
+                mensaje: 'Error al consultar el historial de movimientos',
                 detalle: error.message
+            });
+        }
+    }
+
+    async descontarVenta(req, res) {
+        try {
+            const { productosVendidos, referencia } = req.body;
+            if (!Array.isArray(productosVendidos) || productosVendidos.length === 0) {
+                return res.status(400).json({
+                    ok: false,
+                    mensaje: 'Debes enviar una lista de "productosVendidos"'
+                });
+            }
+
+            const resultado = await Inventariorecetas.descontarporventa(
+                productosVendidos,
+                null,
+                referencia || 'Salida directa desde inventario'
+            );
+            return res.status(200).json({ ok: true, ...resultado });
+        } catch (error) {
+            const msm = error.message || 'Error procesando el descuento';
+            const esErrorValidacion =
+                msm.includes('invalido') ||
+                msm.includes('no existe') ||
+                msm.includes('desactivado') ||
+                msm.includes('no tiene una receta') ||
+                msm.includes('Tipo de producto no valido') ||
+                msm.includes('Stock insuficiente') ||
+                msm.includes('otra sucursal') ||
+                msm.includes('de tipo INSUMO');
+
+            return res.status(esErrorValidacion ? 400 : 500).json({
+                ok: false,
+                mensaje: msm
             });
         }
     }
 
     async crearInsumo(req, res) {
         try {
-            const { nombre, unidad } = req.body;
+            const { nombre, unidad, costo_unitario = 0, stock_actual = 0, stock_minimo = 0 } = req.body;
             if (!nombre || !unidad) {
                 return res.status(400).json({
                     ok: false,
                     mensaje: 'Los campos "nombre" y "unidad" son obligatorios para poder registrar un insumo'
+                });
+            }
+
+            const valores = [costo_unitario, stock_actual, stock_minimo].map(Number);
+            if (valores.some((v) => !Number.isFinite(v) || v < 0)) {
+                return res.status(400).json({
+                    ok: false,
+                    mensaje: 'Costo unitario, stock actual y stock mínimo deben ser números finitos mayores o iguales a 0.'
                 });
             }
 
@@ -99,87 +110,39 @@ class InventarioController {
 
     async obtenerProductosElaborados(req, res) {
         try {
-            const { valido, valor: idSucursal } = this._parseIdSucursal(req);
-            if (!valido) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
-                });
+            const idSucursal = req.query.id_sucursal ? Number(req.query.id_sucursal) : null;
+            if (req.query.id_sucursal && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({ ok: false, mensaje: 'id_sucursal debe ser un entero positivo' });
             }
 
-            const elaborados = await Inventariorecetas.obtenerProductosElaborados(idSucursal);
-            return res.status(200).json({ ok: true, elaborados });
+            const productos = await Inventariorecetas.obtenerProductosElaborados(idSucursal);
+            return res.status(200).json({ ok: true, productos });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
-                mensaje: 'Error al obtener los productos elaborados',
+                mensaje: 'Error al obtener productos elaborados',
                 detalle: error.message
-            });
-        }
-    }
-
-    async crearProductoCatalogo(req, res) {
-        try {
-            const creado = await Inventariorecetas.crearProductoCatalogo(req.body);
-            return res.status(201).json({ ok: true, producto: creado });
-        } catch (error) {
-            return res.status(400).json({
-                ok: false,
-                mensaje: error.message || 'Error al crear el producto.'
-            });
-        }
-    }
-
-    async actualizarProducto(req, res) {
-        try {
-            const actualizado = await Inventariorecetas.actualizarProducto(req.params.idProducto, req.body);
-            return res.status(200).json({ ok: true, producto: actualizado });
-        } catch (error) {
-            return res.status(400).json({
-                ok: false,
-                mensaje: error.message || 'Error al actualizar el producto.'
-            });
-        }
-    }
-
-    async desactivarProducto(req, res) {
-        try {
-            const desactivado = await Inventariorecetas.desactivarProducto(req.params.idProducto);
-            return res.status(200).json({ ok: true, producto: desactivado });
-        } catch (error) {
-            return res.status(400).json({
-                ok: false,
-                mensaje: error.message || 'Error al desactivar el producto.'
             });
         }
     }
 
     async obtenerReceta(req, res) {
         try {
-            const idProducto = Number(req.params.idProducto);
-            if (!Number.isInteger(idProducto) || idProducto <= 0) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "idProducto" debe ser un número entero válido.'
-                });
+            const { idProducto } = req.params;
+            if (!idProducto) {
+                return res.status(400).json({ ok: false, mensaje: 'Falta el idProducto' });
+            }
+            const idSucursal = req.query.id_sucursal ? Number(req.query.id_sucursal) : null;
+            if (req.query.id_sucursal && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({ ok: false, mensaje: 'id_sucursal debe ser un entero positivo' });
             }
 
-            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
-            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
-
-            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
-                });
-            }
-
-            const ingredientes = await Inventariorecetas.obtenerReceta(idProducto, idSucursal);
-            return res.status(200).json({ ok: true, ingredientes });
+            const receta = await Inventariorecetas.obtenerReceta(idProducto, idSucursal);
+            return res.status(200).json({ ok: true, receta });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
-                mensaje: 'Error al obtener la receta del producto.',
+                mensaje: 'Error al obtener la receta',
                 detalle: error.message
             });
         }
@@ -188,17 +151,25 @@ class InventarioController {
     async guardarInsumoreceta(req, res) {
         try {
             const { id_producto_elaborado, id_insumo, cantidad_requerida } = req.body;
-            if (!id_producto_elaborado || !id_insumo || cantidad_requerida === undefined || Number(cantidad_requerida) <= 0) {
+            const cantNum = Number(cantidad_requerida);
+            const idElabNum = Number(id_producto_elaborado);
+            const idInsNum = Number(id_insumo);
+
+            if (
+                !Number.isInteger(idElabNum) || idElabNum <= 0 ||
+                !Number.isInteger(idInsNum) || idInsNum <= 0 ||
+                !Number.isFinite(cantNum) || cantNum <= 0
+            ) {
                 return res.status(400).json({
                     ok: false,
-                    mensaje: 'Debes enviar "id_producto_elaborado", "id_insumo" y una "cantidad_requerida" mayor a 0.'
+                    mensaje: 'Debes enviar IDs enteros válidos y una "cantidad_requerida" finita mayor a 0.'
                 });
             }
 
             const resultado = await Inventariorecetas.guardarInsumoreceta({
-                id_producto_elaborado: Number(id_producto_elaborado),
-                id_insumo: Number(id_insumo),
-                cantidad_requerida: Number(cantidad_requerida)
+                id_producto_elaborado: idElabNum,
+                id_insumo: idInsNum,
+                cantidad_requerida: cantNum
             });
 
             return res.status(200).json({ ok: true, ...resultado });
@@ -208,8 +179,7 @@ class InventarioController {
                 msm.includes('no existe') ||
                 msm.includes('misma sucursal') ||
                 msm.includes('debe ser de tipo') ||
-                msm.includes('desactivado') ||
-                msm.includes('invalidos');
+                msm.includes('desactivado');
 
             return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msm });
         }
@@ -217,20 +187,13 @@ class InventarioController {
 
     async eliminarInsumoReceta(req, res) {
         try {
-            const idReceta = Number(req.params.idReceta);
-            if (!Number.isInteger(idReceta) || idReceta <= 0) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El parámetro "idReceta" debe ser un número entero válido.'
-                });
-            }
-
-            const resultado = await Inventariorecetas.eliminarInsumoReceta(idReceta);
-            return res.status(200).json({ ok: true, ...resultado });
+            const { idReceta } = req.params;
+            await Inventariorecetas.eliminarInsumoReceta(idReceta);
+            return res.status(200).json({ ok: true, mensaje: 'Ingrediente eliminado de la receta' });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
-                mensaje: 'Error al eliminar el ingrediente de la receta.',
+                mensaje: 'Error al eliminar ingrediente de la receta',
                 detalle: error.message
             });
         }
