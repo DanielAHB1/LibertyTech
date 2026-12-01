@@ -58,7 +58,7 @@ export default function CierreCaja() {
             });
             setResultado(r);
             setConfirmar(false);
-            Number(r.caja?.diferencia) === 0 ? avisar.exito(r.mensaje) : avisar.alerta(r.mensaje);
+            r.cuadrada === true ? avisar.exito(r.mensaje) : avisar.alerta(r.mensaje);
         } catch (e) {
             avisar.error(e.message);
             setConfirmar(false);
@@ -74,6 +74,11 @@ export default function CierreCaja() {
             <div className="o7-pagina">
                 <EncabezadoPagina seccion="Caja" titulo={`Cierre de caja #${c.id_caja ?? ""}`} descripcion={resultado.mensaje} />
                 <section className="o7-tarjeta">
+                    <Aviso tipo={resultado.cuadrada === true ? "exito" : "alerta"}>
+                        {resultado.cuadrada === true
+                            ? "Los tres métodos de pago cuadran con los importes esperados."
+                            : "Hay diferencias en uno o más métodos. Se muestran por separado aunque la diferencia neta total sea cero."}
+                    </Aviso>
                     <table className="o7-tabla">
                         <thead><tr><th>Método</th><th className="num">Esperado</th><th className="num">Reportado</th><th className="num">Diferencia</th></tr></thead>
                         <tbody>

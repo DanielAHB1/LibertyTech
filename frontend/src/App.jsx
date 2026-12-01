@@ -3,53 +3,56 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import InventarioPage from "./pages/InventarioPage";
 import POSPage from "./pages/POSPage";
 import ComprasProveedores from "./pages/ComprasProveedores";
-import RRHH from "./rrhh_login_pantalla-caja/RRHH";
 import { SesionProvider } from "./rrhh_login_pantalla-caja/context/SesionProvider.jsx";
 import RutaProtegida from "./rrhh_login_pantalla-caja/components/RutaProtegida.jsx";
+import Layout from "./rrhh_login_pantalla-caja/components/Layout.jsx";
+import { NotificacionesProvider } from "./rrhh_login_pantalla-caja/components/Notificaciones.jsx";
+import Login from "./rrhh_login_pantalla-caja/pages/Login.jsx";
+import AperturaCaja from "./rrhh_login_pantalla-caja/pages/AperturaCaja.jsx";
+import CierreCaja from "./rrhh_login_pantalla-caja/pages/CierreCaja.jsx";
+import Empleados from "./rrhh_login_pantalla-caja/pages/Empleados.jsx";
+import EmpleadoForm from "./rrhh_login_pantalla-caja/pages/EmpleadoForm.jsx";
+import Planillas from "./rrhh_login_pantalla-caja/pages/Planillas.jsx";
+import PlanillaDetalle from "./rrhh_login_pantalla-caja/pages/PlanillaDetalle.jsx";
+import Boleta from "./rrhh_login_pantalla-caja/pages/Boleta.jsx";
+import "./rrhh_login_pantalla-caja/styles/rrhh_login_pantalla-caja.css";
 
 function App() {
   return (
     <BrowserRouter>
-      {/* Comparte la misma sesión entre los módulos. */}
       <SesionProvider>
-        <Routes>
-          <Route
-            path="/"
-            element={<Navigate to="/login" replace />}
-          />
+        <NotificacionesProvider>
+          <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/login" element={<Login />} />
 
-          {/* Cada pantalla valida que el rol del usuario tenga permiso (utils/permisos.js). */}
-          <Route
-            path="/inventario"
-            element={
-              <RutaProtegida>
-                <InventarioPage />
-              </RutaProtegida>
-            }
-          />
+            {/* Todas las secciones protegidas comparten el menú y la sesión. */}
+            <Route
+              element={
+                <RutaProtegida>
+                  <Layout />
+                </RutaProtegida>
+              }
+            >
+              <Route path="/pos" element={<POSPage />} />
+              <Route path="/inventario" element={<InventarioPage />} />
+              <Route path="/compras" element={<ComprasProveedores />} />
+              <Route path="/caja/apertura" element={<AperturaCaja />} />
+              <Route path="/caja/cierre" element={<CierreCaja />} />
+              <Route path="/rrhh/empleados" element={<Empleados />} />
+              <Route path="/rrhh/empleados/nuevo" element={<EmpleadoForm />} />
+              <Route path="/rrhh/empleados/:id/editar" element={<EmpleadoForm />} />
+              <Route path="/rrhh/planillas" element={<Planillas />} />
+              <Route path="/rrhh/planillas/:id" element={<PlanillaDetalle />} />
+              <Route
+                path="/rrhh/planillas/:id/boleta/:idEmpleado"
+                element={<Boleta />}
+              />
+            </Route>
 
-          <Route
-            path="/compras"
-            element={
-              <RutaProtegida>
-                <ComprasProveedores />
-              </RutaProtegida>
-            }
-          />
-
-          {/* El cajero debe iniciar sesión para acceder al POS. */}
-          <Route
-            path="/pos"
-            element={
-              <RutaProtegida>
-                <POSPage />
-              </RutaProtegida>
-            }
-          />
-
-          {/* Conserva las rutas de Login, Caja y RRHH. */}
-          <Route path="/*" element={<RRHH />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </NotificacionesProvider>
       </SesionProvider>
     </BrowserRouter>
   );
