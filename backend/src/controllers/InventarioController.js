@@ -1,7 +1,6 @@
 const Inventariorecetas = require('../services/Inventariorecetas');
 
 class InventarioController {
-    // Consultar el estado actual del inventario (insumos y productos de reventa)
     async obtenerEstadoInventario(req, res) {
         try {
             const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
@@ -15,10 +14,7 @@ class InventarioController {
             }
 
             const estado = await Inventariorecetas.obtenerEstadoInventario(null, idSucursal);
-            return res.status(200).json({
-                ok: true,
-                ...estado
-            });
+            return res.status(200).json({ ok: true, ...estado });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
@@ -41,10 +37,7 @@ class InventarioController {
             }
 
             const alertas = await Inventariorecetas.obtenerAlertasStockMinimo(null, idSucursal);
-            return res.status(200).json({
-                ok: true,
-                alertasStockMinimo: alertas
-            });
+            return res.status(200).json({ ok: true, alertasStockMinimo: alertas });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
@@ -54,7 +47,29 @@ class InventarioController {
         }
     }
 
-    // Registrar nuevo insumo base
+    async obtenerMovimientos(req, res) {
+        try {
+            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
+            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
+
+            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({
+                    ok: false,
+                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
+                });
+            }
+
+            const movimientos = await Inventariorecetas.obtenerMovimientosInventario(idSucursal);
+            return res.status(200).json({ ok: true, movimientos });
+        } catch (error) {
+            return res.status(500).json({
+                ok: false,
+                mensaje: 'Error al obtener el historial de movimientos',
+                detalle: error.message
+            });
+        }
+    }
+
     async crearInsumo(req, res) {
         try {
             const { nombre, unidad } = req.body;
@@ -66,10 +81,7 @@ class InventarioController {
             }
 
             const insumoCreado = await Inventariorecetas.crearInsumo(req.body);
-            return res.status(201).json({
-                ok: true,
-                insumo: insumoCreado
-            });
+            return res.status(201).json({ ok: true, insumo: insumoCreado });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
@@ -79,7 +91,6 @@ class InventarioController {
         }
     }
 
-    // Consultar los productos del menú que se preparan con receta
     async obtenerProductosElaborados(req, res) {
         try {
             const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
@@ -93,11 +104,7 @@ class InventarioController {
             }
 
             const elaborados = await Inventariorecetas.obtenerProductosElaborados(idSucursal);
-
-            return res.status(200).json({
-                ok: true,
-                elaborados
-            });
+            return res.status(200).json({ ok: true, elaborados });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
@@ -107,11 +114,9 @@ class InventarioController {
         }
     }
 
-    // Ingredientes que lleva un producto elaborado
     async obtenerReceta(req, res) {
         try {
             const idProducto = Number(req.params.idProducto);
-
             if (!Number.isInteger(idProducto) || idProducto <= 0) {
                 return res.status(400).json({
                     ok: false,
@@ -120,11 +125,7 @@ class InventarioController {
             }
 
             const ingredientes = await Inventariorecetas.obtenerReceta(idProducto);
-
-            return res.status(200).json({
-                ok: true,
-                ingredientes
-            });
+            return res.status(200).json({ ok: true, ingredientes });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
@@ -134,11 +135,9 @@ class InventarioController {
         }
     }
 
-    // Agregar o actualizar un ingrediente en la receta de un producto elaborado
     async guardarInsumoreceta(req, res) {
         try {
             const { id_producto_elaborado, id_insumo, cantidad_requerida } = req.body;
-
             if (!id_producto_elaborado || !id_insumo || cantidad_requerida === undefined || Number(cantidad_requerida) <= 0) {
                 return res.status(400).json({
                     ok: false,
@@ -152,29 +151,22 @@ class InventarioController {
                 cantidad_requerida: Number(cantidad_requerida)
             });
 
-            return res.status(200).json({
-                ok: true,
-                ...resultado
-            });
+            return res.status(200).json({ ok: true, ...resultado });
         } catch (error) {
             const msm = error.message || 'Error al guardar el ingrediente en la receta.';
             const esValidacion =
                 msm.includes('no existe') ||
                 msm.includes('misma sucursal') ||
-                msm.includes('debe ser de tipo');
+                msm.includes('debe ser de tipo') ||
+                msm.includes('desactivado');
 
-            return res.status(esValidacion ? 400 : 500).json({
-                ok: false,
-                mensaje: msm
-            });
+            return res.status(esValidacion ? 400 : 500).json({ ok: false, mensaje: msm });
         }
     }
 
-    // Quita el ingrediente de una receta
     async eliminarInsumoReceta(req, res) {
         try {
             const idReceta = Number(req.params.idReceta);
-
             if (!Number.isInteger(idReceta) || idReceta <= 0) {
                 return res.status(400).json({
                     ok: false,
@@ -183,11 +175,7 @@ class InventarioController {
             }
 
             const resultado = await Inventariorecetas.eliminarInsumoReceta(idReceta);
-
-            return res.status(200).json({
-                ok: true,
-                ...resultado
-            });
+            return res.status(200).json({ ok: true, ...resultado });
         } catch (error) {
             return res.status(500).json({
                 ok: false,

@@ -28,10 +28,9 @@ export default function ModuloComprasProveedores() {
     const [productos, setProductos] = useState([]);
     const [compras, setCompras] = useState([]);
     const [cuentasPorPagar, setCuentasPorPagar] = useState([]);
-
-    // Mensajes de feedback (de éxito o error)
+// Mensajes de feedback (de éxito o error)
     const [mensaje, setMensaje] = useState(null);
-    const [cargando, setCargando] = useState(false);
+    const [cargando, setCargando] = useState(true);
 
     // Estado de la factura realizada por la compra
     const [formCompra, setFormCompra] = useState({
@@ -149,7 +148,41 @@ export default function ModuloComprasProveedores() {
     };
 
     useEffect(() => {
-        cargarDatos();
+        let activo = true;
+
+        Promise.all([
+            axios.get(`${API_URL}/proveedores`),
+            axios.get(`${API_URL}/inventario/estado`).catch(() => ({ data: {} })),
+            axios.get(`${API_URL}/compras`),
+            axios.get(`${API_URL}/cuentas-por-pagar`)
+        ])
+            .then(([resProv, resInv, resCompras, resCxp]) => {
+                if (!activo) return;
+                setProveedores(resProv.data.proveedores || []);
+                setCompras(resCompras.data.compras || []);
+                setCuentasPorPagar(resCxp.data.cuentasPorPagar || []);
+
+                const listaInv = [
+                    ...(resInv.data.insumos || []),
+                    ...(resInv.data.productosReventa || [])
+                ];
+                setProductos(listaInv);
+            })
+            .catch((err) => {
+                if (!activo) return;
+                setMensaje({
+                    tipo: 'error',
+                    texto: err.response?.data?.mensaje || 'Error al cargar datos iniciales'
+                });
+            })
+            .finally(() => {
+                if (!activo) return;
+                setCargando(false);
+            });
+
+        return () => {
+            activo = false;
+        };
     }, []);
 
     // Agrega una nueva fila de insumo/producto al formulario de compra

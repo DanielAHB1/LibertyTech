@@ -4,6 +4,7 @@ const InventarioController = require('../controllers/InventarioController');
 
 router.get('/estado', (req, res) => InventarioController.obtenerEstadoInventario(req, res));
 router.get('/alertas', (req, res) => InventarioController.obtenerAlertas(req, res));
+router.get('/movimientos', (req, res) => InventarioController.obtenerMovimientos(req, res));
 router.post('/insumos', (req, res) => InventarioController.crearInsumo(req, res));
 router.get('/elaborados', (req, res) => InventarioController.obtenerProductosElaborados(req, res));
 router.get('/recetas/:idProducto', (req, res) => InventarioController.obtenerReceta(req, res));

@@ -326,12 +326,11 @@ const registrarVenta = async (req, res) => {
 
     for (const [id_producto, cantidad] of carritoConsolidado.entries()) {
       const prodRes = await new sql.Request(transaction)
-        .input('id_producto', sql.Int, id_producto)
-        .input('id_sucursal', sql.Int, Number(id_sucursal))
-        .query(`
-          SELECT id_producto, nombre, tipo, precio 
-          FROM Productos 
-          WHERE id_producto = @id_producto AND id_sucursal = @id_sucursal
+        .input("id_producto", sql.Int, item.id_producto)
+        .input("id_sucursal", sql.Int, id_sucursal).query(`
+          select id_producto, nombre, tipo, precio, activo 
+          from Productos 
+          where id_producto = @id_producto and id_sucursal = @id_sucursal
         `);
 
       if (prodRes.recordset.length === 0) {
@@ -343,7 +342,15 @@ const registrarVenta = async (req, res) => {
       }
 
       const producto = prodRes.recordset[0];
-      if (producto.tipo === 'INSUMO') {
+      if (!producto.activo) {
+        await transaction.rollback();
+        return res.status(400).json({
+          ok: false,
+          mensaje: `El producto "${producto.nombre}" se encuentra desactivado`,
+        });
+      }
+
+      if (producto.tipo === "INSUMO") {
         await transaction.rollback();
         return res.status(400).json({
           ok: false,
@@ -444,7 +451,7 @@ const registrarVenta = async (req, res) => {
         WHERE id_caja = @id_caja
       `);
 
-    // 8. Descontar productos/insumos dentro de la misma transacción
+    //descontar productos del inventario y registrar referencia en Kardex
     const productosParaDescontar = detalleProcesado.map((item) => ({
       productoId: item.id_producto,
       cantidad: item.cantidad,
@@ -452,7 +459,8 @@ const registrarVenta = async (req, res) => {
 
     const resultadoInventario = await Inventariorecetas.descontarporventa(
       productosParaDescontar,
-      transaction
+      transaction,
+      `${tipo_comprobante} #${nuevoCorrelativo}`,
     );
 
     // 9. Único commit global
@@ -477,11 +485,12 @@ const registrarVenta = async (req, res) => {
 
     const msm = error.message || 'Error al procesar la venta';
     const esErrorValidacion =
-      msm.includes('invalido') ||
-      msm.includes('no existe') ||
-      msm.includes('no tiene una receta') ||
-      msm.includes('Tipo de producto no valido') ||
-      msm.includes('Stock insuficiente');
+      msm.includes("invalido") ||
+      msm.includes("no existe") ||
+      msm.includes("desactivado") ||
+      msm.includes("no tiene una receta") ||
+      msm.includes("Tipo de producto no valido") ||
+      msm.includes("Stock insuficiente");
 
     res.status(esErrorValidacion ? 400 : 500).json({
       ok: false,
