@@ -55,14 +55,14 @@ const InventarioPage = () => {
     cantidad_requerida: '',
   });
 
-  // Carga inicial al montar el componente
+  // Consulta al backend cada vez que cambia la sucursal activa
   useEffect(() => {
     let activo = true;
 
     Promise.all([
-      inventarioService.obtenerEstado(),
-      inventarioService.obtenerProductosElaborados(),
-      inventarioService.obtenerAlertas(),
+      inventarioService.obtenerEstado(sucursalActiva),
+      inventarioService.obtenerProductosElaborados(sucursalActiva),
+      inventarioService.obtenerAlertas(sucursalActiva),
     ])
       .then(([estadoData, listaElaborados, alertasData]) => {
         if (!activo) return;
@@ -83,9 +83,9 @@ const InventarioPage = () => {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [sucursalActiva]);
 
-  // Filtrado estricto por sucursal activa
+  // Respaldo de aislamiento por sucursal activa
   const insumosSucursal = useMemo(
     () =>
       insumos.filter(
@@ -110,7 +110,7 @@ const InventarioPage = () => {
     [elaborados, sucursalActiva]
   );
 
-  // Cálculo derivado de Stock Mínimo filtrado por la sucursal activa
+  // Cálculo derivado de Stock Mínimo filtrado por sucursal activa
   const alertasVisuales = useMemo(() => {
     const inventarioSucursal = [
       ...insumosSucursal.map((item) => ({ ...item, tipo: 'INSUMO' })),
@@ -131,8 +131,11 @@ const InventarioPage = () => {
     return criticos;
   }, [insumosSucursal, reventaSucursal, alertasBackend, sucursalActiva]);
 
-  // Cambiar de sucursal limpiando selección previa de receta
+  // Cambiar de sucursal limpiando la selección previa de receta y activando carga
   const handleCambiarSucursal = (nuevaSucursal) => {
+    if (nuevaSucursal === sucursalActiva) return;
+    setCargando(true);
+    setMensajeError('');
     setSucursalActiva(nuevaSucursal);
     setProductoSeleccionado('');
     setRecetaActual([]);
@@ -145,9 +148,9 @@ const InventarioPage = () => {
     setMensajeError('');
     try {
       const [estadoData, listaElaborados, alertasData] = await Promise.all([
-        inventarioService.obtenerEstado(),
-        inventarioService.obtenerProductosElaborados(),
-        inventarioService.obtenerAlertas(),
+        inventarioService.obtenerEstado(sucursalActiva),
+        inventarioService.obtenerProductosElaborados(sucursalActiva),
+        inventarioService.obtenerAlertas(sucursalActiva),
       ]);
 
       setInsumos(estadoData.insumos);

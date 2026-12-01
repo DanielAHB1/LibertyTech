@@ -9,10 +9,13 @@ const procesarRespuesta = async (response, mensajeErrorDefault) => {
   return data;
 };
 
+const construirQuerySucursal = (idSucursal) =>
+  idSucursal ? `?id_sucursal=${encodeURIComponent(idSucursal)}` : '';
+
 export const inventarioService = {
-  // GET /api/inventario/estado
-  async obtenerEstado() {
-    const response = await fetch(`${API_BASE}/estado`, {
+  // GET /api/inventario/estado?id_sucursal=1
+  async obtenerEstado(idSucursal) {
+    const response = await fetch(`${API_BASE}/estado${construirQuerySucursal(idSucursal)}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
@@ -26,9 +29,9 @@ export const inventarioService = {
     };
   },
 
-  // GET /api/inventario/alertas
-  async obtenerAlertas() {
-    const response = await fetch(`${API_BASE}/alertas`, {
+  // GET /api/inventario/alertas?id_sucursal=1
+  async obtenerAlertas(idSucursal) {
+    const response = await fetch(`${API_BASE}/alertas${construirQuerySucursal(idSucursal)}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
@@ -55,9 +58,9 @@ export const inventarioService = {
     );
   },
 
-  // GET /api/inventario/elaborados
-  async obtenerProductosElaborados() {
-    const response = await fetch(`${API_BASE}/elaborados`, {
+  // GET /api/inventario/elaborados?id_sucursal=1
+  async obtenerProductosElaborados(idSucursal) {
+    const response = await fetch(`${API_BASE}/elaborados${construirQuerySucursal(idSucursal)}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
