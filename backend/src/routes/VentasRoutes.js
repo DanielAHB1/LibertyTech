@@ -5,9 +5,13 @@ const {
   VentaId,
   registrarVenta,
 } = require('../controllers/VentaController');
+const { permitirRoles } = require('../middlewares/auth');
 
-router.get('/', MostrarVentas);
-router.get('/:id_venta', VentaId);
-router.post('/', registrarVenta);
+const puedenConsultar = permitirRoles('GERENTE', 'CAJERO', 'BARISTA');
+const puedenVender = permitirRoles('GERENTE', 'CAJERO');
+
+router.get('/', puedenConsultar, MostrarVentas);
+router.get('/:id_venta', puedenConsultar, VentaId);
+router.post('/', puedenVender, registrarVenta);
 
 module.exports = router;

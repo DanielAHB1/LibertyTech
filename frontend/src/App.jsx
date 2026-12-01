@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import InventarioPage from "./pages/InventarioPage";
 import POSPage from "./pages/POSPage";
 import ComprasProveedores from "./pages/ComprasProveedores";
+import HistorialVentas from "./pages/HistorialVentas";
 import { SesionProvider } from "./rrhh_login_pantalla-caja/context/SesionProvider.jsx";
 import RutaProtegida from "./rrhh_login_pantalla-caja/components/RutaProtegida.jsx";
 import Layout from "./rrhh_login_pantalla-caja/components/Layout.jsx";
@@ -35,6 +36,7 @@ function App() {
               }
             >
               <Route path="/pos" element={<POSPage />} />
+              <Route path="/ventas/historial" element={<HistorialVentas />} />
               <Route path="/inventario" element={<InventarioPage />} />
               <Route path="/compras" element={<ComprasProveedores />} />
               <Route path="/caja/apertura" element={<AperturaCaja />} />

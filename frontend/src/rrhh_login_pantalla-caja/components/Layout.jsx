@@ -7,6 +7,7 @@ const MENU = [
   {
     grupo: "Ventas", items: [
       { a: "/pos", texto: "Punto de venta" },
+      { a: "/ventas/historial", texto: "Historial de ventas" },
     ]
   },
   {

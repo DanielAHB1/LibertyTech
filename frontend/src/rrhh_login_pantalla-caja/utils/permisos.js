@@ -3,15 +3,15 @@
 export const PERMISOS = {
   GERENTE: {
     inicio: "/rrhh/empleados",
-    rutas: ["/rrhh", "/caja", "/pos", "/inventario", "/compras"],
+    rutas: ["/rrhh", "/caja", "/pos", "/ventas", "/inventario", "/compras"],
   },
   CAJERO: {
     inicio: "/caja/apertura",
-    rutas: ["/caja", "/pos"],
+    rutas: ["/caja", "/pos", "/ventas"],
   },
   BARISTA: {
     inicio: "/inventario",
-    rutas: ["/inventario", "/pos"],
+    rutas: ["/inventario", "/pos", "/ventas"],
   },
 };
 

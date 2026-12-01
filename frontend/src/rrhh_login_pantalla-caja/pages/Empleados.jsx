@@ -1,7 +1,8 @@
 import { useCargaAsync } from "../hooks/useCargaAsync.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { obtenerEmpleados, cambiarEstadoEmpleado } from "../services/rrhhApi.js";
+import { obtenerEmpleados, cambiarEstadoEmpleado, eliminarEmpleado } from "../services/rrhhApi.js";
+import { useSesion } from "../context/SesionContext.jsx";
 import { obtenerSucursales } from "../services/authApi.js";
 import { useNotificaciones } from "../hooks/useNotificaciones.js";
 import { aDinero, CARGOS } from "../utils/formato.js";
@@ -14,11 +15,14 @@ function empleadoActivo(empleado) {
 
 export default function Empleados() {
     const avisar = useNotificaciones();
+    const { usuario } = useSesion();
     const [sucursales, setSucursales] = useState([]);
     const [filtros, setFiltros] = useState({ id_sucursal: "", cargo: "", estado: "" });
     const [busqueda, setBusqueda] = useState("");
     const [porCambiarEstado, setPorCambiarEstado] = useState(null);
     const [actualizandoEstado, setActualizandoEstado] = useState(false);
+    const [porEliminar, setPorEliminar] = useState(null);
+    const [eliminando, setEliminando] = useState(false);
 
     useEffect(() => {
         obtenerSucursales().then(setSucursales).catch(() => setSucursales([]));
@@ -56,6 +60,21 @@ export default function Empleados() {
             avisar.error(e.message);
         } finally {
             setActualizandoEstado(false);
+        }
+    }
+
+    async function confirmarEliminar() {
+        if (!porEliminar) return;
+        setEliminando(true);
+        try {
+            const respuesta = await eliminarEmpleado(porEliminar.id_empleado);
+            avisar.exito(respuesta.mensaje || "Empleado eliminado");
+            setPorEliminar(null);
+            cargar();
+        } catch (e) {
+            avisar.error(e.message);
+        } finally {
+            setEliminando(false);
         }
     }
 
@@ -109,6 +128,12 @@ export default function Empleados() {
                                                         onClick={() => setPorCambiarEstado(e)}>
                                                         {activo ? "Desactivar" : "Activar"}
                                                     </button>
+                                                    {Number(usuario?.id_empleado) !== Number(e.id_empleado) && (
+                                                        <button type="button" className="o7-btn o7-btn--peligro"
+                                                            onClick={() => setPorEliminar(e)}>
+                                                            Eliminar
+                                                        </button>
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
@@ -131,6 +156,24 @@ export default function Empleados() {
                             <button type="button" className="o7-btn o7-btn--secundario" onClick={() => setPorCambiarEstado(null)} disabled={actualizandoEstado}>Cancelar</button>
                             <button type="button" className="o7-btn o7-btn--primario" onClick={confirmarCambioEstado} disabled={actualizandoEstado}>
                                 {actualizandoEstado ? "Guardando..." : (empleadoActivo(porCambiarEstado) ? "Desactivar" : "Activar")}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {porEliminar && (
+                <div className="o7-modal" role="dialog" aria-modal="true">
+                    <div className="o7-modal__caja">
+                        <h3>¿Eliminar a {porEliminar.nombre} {porEliminar.apellido}?</h3>
+                        <p className="o7-texto-suave">
+                            Desaparecerá de la lista de empleados y se borrará su usuario, así que ya no podrá iniciar sesión.
+                            Sus ventas, facturas, cajas y planillas se conservan a su nombre. Esta acción no se puede deshacer.
+                        </p>
+                        <div className="o7-fila-acciones">
+                            <button type="button" className="o7-btn o7-btn--secundario" onClick={() => setPorEliminar(null)} disabled={eliminando}>Cancelar</button>
+                            <button type="button" className="o7-btn o7-btn--peligro" onClick={confirmarEliminar} disabled={eliminando}>
+                                {eliminando ? "Eliminando..." : "Eliminar"}
                             </button>
                         </div>
                     </div>

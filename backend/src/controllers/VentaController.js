@@ -72,9 +72,9 @@ const MostrarVentas = async (req, res) => {
     const request = pool.request();
     request.input('id_sucursal', sql.Int, empleado.id_sucursal);
 
-    // GERENTE ve todas las ventas de su sucursal; CAJERO y BARISTA solo ven las suyas
+    // GERENTE y BARISTA ven todas las ventas de su sucursal; CAJERO solo las suyas
     let filtroEmpleado = '';
-    if (empleado.rol !== 'GERENTE') {
+    if (empleado.rol === 'CAJERO') {
       request.input('id_empleado', sql.Int, empleado.id_empleado);
       filtroEmpleado = 'AND v.id_empleado = @id_empleado';
     }
@@ -141,10 +141,10 @@ const VentaId = async (req, res) => {
       });
     }
 
-    if (empleado.rol !== 'GERENTE' && venta.id_empleado !== empleado.id_empleado) {
+    if (empleado.rol === 'CAJERO' && venta.id_empleado !== empleado.id_empleado) {
       return res.status(403).json({
         ok: false,
-        mensaje: 'Solo un GERENTE o el empleado que emitió esta venta puede consultarla',
+        mensaje: 'Un cajero solo puede consultar las ventas que él registró',
       });
     }
 
