@@ -1,0 +1,9 @@
+node_modules/
+jspm_packages/
+
+# Cada integrante instala las dependencias de forma local.
+
+# Variables de entorno locales
+.env
+.env.*
+!.env.example

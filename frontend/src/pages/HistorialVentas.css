@@ -1,0 +1,113 @@
+/* Factura para imprimir desde el historial: solo se ve al imprimir. */
+.hv-factura {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .hv-factura,
+  .hv-factura * {
+    visibility: visible;
+  }
+
+  .hv-factura {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 24px;
+    color: #000;
+    background: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+  }
+
+  .hv-factura__encabezado {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #000;
+  }
+
+  .hv-factura__encabezado h2 {
+    margin: 0 0 4px;
+    font-size: 20px;
+  }
+
+  .hv-factura__encabezado p {
+    margin: 0;
+  }
+
+  .hv-factura__tipo {
+    text-align: right;
+  }
+
+  .hv-factura__tipo strong,
+  .hv-factura__tipo span {
+    display: block;
+  }
+
+  .hv-factura__datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 24px;
+    margin: 12px 0;
+  }
+
+  .hv-factura__datos div,
+  .hv-factura__totales div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .hv-factura__datos dt,
+  .hv-factura__totales dt {
+    font-weight: bold;
+  }
+
+  .hv-factura__datos dd,
+  .hv-factura__totales dd {
+    margin: 0;
+  }
+
+  .hv-factura__tabla {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+  }
+
+  .hv-factura__tabla th,
+  .hv-factura__tabla td {
+    padding: 4px 6px;
+    border-bottom: 1px solid #999;
+    text-align: left;
+  }
+
+  .hv-factura__tabla th:nth-child(n + 3),
+  .hv-factura__tabla td:nth-child(n + 3) {
+    text-align: right;
+  }
+
+  .hv-factura__totales {
+    width: 50%;
+    margin: 0 0 12px auto;
+  }
+
+  .hv-factura__total {
+    padding-top: 4px;
+    border-top: 2px solid #000;
+    font-size: 14px;
+  }
+
+  .hv-factura__nota {
+    margin: 4px 0 0;
+    font-size: 10px;
+    text-align: center;
+  }
+}
