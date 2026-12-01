@@ -1,5 +1,12 @@
+import { CLAVE_TOKEN } from '../rrhh_login_pantalla-caja/services/http.js';
+
 const API_INVENTARIO = '/api/inventario';
 const API_PRODUCTOS = '/api/productos';
+
+const conToken = (headers) => {
+  const token = sessionStorage.getItem(CLAVE_TOKEN);
+  return token ? { ...headers, Authorization: `Bearer ${token}` } : headers;
+};
 
 const procesarRespuesta = async (response, mensajeErrorDefault) => {
   const data = await response.json().catch(() => ({}));
@@ -26,7 +33,7 @@ export const inventarioService = {
   async obtenerEstado(idSucursal) {
     const response = await fetch(`${API_INVENTARIO}/estado${querySucursal(idSucursal)}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     const data = await procesarRespuesta(
       response,
@@ -42,7 +49,7 @@ export const inventarioService = {
   async obtenerAlertas(idSucursal) {
     const response = await fetch(`${API_INVENTARIO}/alertas${querySucursal(idSucursal)}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     const data = await procesarRespuesta(
       response,
@@ -55,7 +62,7 @@ export const inventarioService = {
   async obtenerMovimientos(idSucursal) {
     const response = await fetch(`${API_INVENTARIO}/movimientos${querySucursal(idSucursal)}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     const data = await procesarRespuesta(
       response,
@@ -68,7 +75,7 @@ export const inventarioService = {
   async obtenerCatalogoCompleto(idSucursal) {
     const response = await fetch(`${API_PRODUCTOS}${querySucursal(idSucursal, 'todos=1')}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     const data = await procesarRespuesta(
       response,
@@ -81,10 +88,10 @@ export const inventarioService = {
   async crearProducto(producto) {
     const response = await fetch(API_PRODUCTOS, {
       method: 'POST',
-      headers: {
+      headers: conToken({
         'Content-Type': 'application/json',
         Accept: 'application/json',
-      },
+      }),
       body: JSON.stringify(producto),
     });
     return await procesarRespuesta(
@@ -97,10 +104,10 @@ export const inventarioService = {
   async actualizarProducto(idProducto, producto) {
     const response = await fetch(`${API_PRODUCTOS}/${idProducto}`, {
       method: 'PUT',
-      headers: {
+      headers: conToken({
         'Content-Type': 'application/json',
         Accept: 'application/json',
-      },
+      }),
       body: JSON.stringify(producto),
     });
     return await procesarRespuesta(
@@ -113,10 +120,10 @@ export const inventarioService = {
   async cambiarEstadoProducto(idProducto, activo) {
     const response = await fetch(`${API_PRODUCTOS}/${idProducto}/estado`, {
       method: 'PATCH',
-      headers: {
+      headers: conToken({
         'Content-Type': 'application/json',
         Accept: 'application/json',
-      },
+      }),
       body: JSON.stringify({ activo }),
     });
     return await procesarRespuesta(
@@ -129,7 +136,7 @@ export const inventarioService = {
   async obtenerProductosElaborados(idSucursal) {
     const response = await fetch(`${API_INVENTARIO}/elaborados${querySucursal(idSucursal)}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     const data = await procesarRespuesta(
       response,
@@ -142,7 +149,7 @@ export const inventarioService = {
   async obtenerReceta(idProducto) {
     const response = await fetch(`${API_INVENTARIO}/recetas/${idProducto}`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     const data = await procesarRespuesta(
       response,
@@ -155,10 +162,10 @@ export const inventarioService = {
   async guardarInsumoReceta(item) {
     const response = await fetch(`${API_INVENTARIO}/recetas/insumo`, {
       method: 'POST',
-      headers: {
+      headers: conToken({
         'Content-Type': 'application/json',
         Accept: 'application/json',
-      },
+      }),
       body: JSON.stringify(item),
     });
     return await procesarRespuesta(
@@ -171,7 +178,7 @@ export const inventarioService = {
   async eliminarInsumoReceta(idReceta) {
     const response = await fetch(`${API_INVENTARIO}/recetas/insumo/${idReceta}`, {
       method: 'DELETE',
-      headers: { Accept: 'application/json' },
+      headers: conToken({ Accept: 'application/json' }),
     });
     return await procesarRespuesta(
       response,

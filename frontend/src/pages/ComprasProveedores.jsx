@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { CLAVE_TOKEN } from '../rrhh_login_pantalla-caja/services/http.js';
 
-// Ajusta la URL base según el puerto de tu backend
-const API_URL = 'http://localhost:3000/api';
+const API_URL = '/api';
+
+axios.interceptors.request.use((config) => {
+  const token = sessionStorage.getItem(CLAVE_TOKEN);
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
 // Paleta "Café de Otoño"
 const PALETA = {
