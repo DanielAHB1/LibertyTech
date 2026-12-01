@@ -166,3 +166,14 @@ CREATE TABLE Usuario (
     CONSTRAINT FK_Usuario_Empleado FOREIGN KEY (id_empleado) REFERENCES Empleado(id_empleado)
 );
 GO
+
+ALTER TABLE Caja
+ADD efectivo_reportado DECIMAL(10, 2) NULL,
+    tarjeta_reportada DECIMAL(10, 2) NULL,
+    bitcoin_reportado DECIMAL(10, 2) NULL;
+GO
+
+CREATE UNIQUE INDEX UX_Caja_Abierta_Por_Sucursal
+ON Caja (id_sucursal)
+WHERE estado = 'ABIERTA';
+GO

@@ -11,14 +11,13 @@ const comprasRoutes = require('./routes/ComprasyProveedoresRoutes');
 
 const authRoutes = require('./routes/AuthRoutes');
 const sucursalesRoutes = require('./routes/SucursalesRoutes');
-const { verificarToken } = require('./middlewares/auth');
+const { verificarToken, permitirRoles } = require('./middlewares/auth');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// para probar la conexion con LibertyTech :=), antes de empezar a realizar cada parte que les toca
-// prueben que la base de datos les funcione correctamente 
+
 app.get('/api/prueba', async (req, res) => {
   try {
     const pool = await getPool();
@@ -41,11 +40,11 @@ app.get('/api/prueba', async (req, res) => {
 });
 
 app.use('/api/caja', cajaRoutes);
-app.use('/api/ventas', verificarToken, VentasRoutes); // requiere sesión iniciada
+app.use('/api/ventas', verificarToken, permitirRoles('GERENTE', 'CAJERO'), VentasRoutes); // requiere sesión iniciada
 app.use('/api/inventario', InventarioRoutes);
 app.use('/api/productos', productosRoutes);
-app.use('/api/nomina', nominaRoutes);
-app.use('/api/empleados', empleadosRoutes);
+app.use('/api/nomina', verificarToken, permitirRoles('GERENTE'), nominaRoutes); // solo gerente
+app.use('/api/empleados', verificarToken, permitirRoles('GERENTE'), empleadosRoutes); // solo gerente
 app.use('/api', comprasRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/sucursales', sucursalesRoutes);
