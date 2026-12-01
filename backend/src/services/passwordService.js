@@ -88,7 +88,14 @@ const verifyPassword = async (clave, claveGuardada) => {
 
   if (claveGuardada.startsWith(HASH_PREFIX)) {
     const hash = leerHash(claveGuardada);
-    if (!hash) return { valid: false, needsRehash: false };
+    if (!hash) {
+      // Compatibilidad con la versión inicial: salt hexadecimal como texto UTF-8.
+      const anterior = /^scrypt\$([a-fA-F0-9]{32})\$([a-fA-F0-9]{128})$/.exec(claveGuardada);
+      if (!anterior) return { valid: false, needsRehash: false };
+      const derivadaAnterior = await scrypt(clave, anterior[1], KEY_LENGTH);
+      const valid = crypto.timingSafeEqual(derivadaAnterior, Buffer.from(anterior[2], 'hex'));
+      return { valid, needsRehash: valid };
+    }
 
     const memoriaNecesaria = 128 * hash.costo * hash.bloque * hash.paralelismo;
     const derivada = await scrypt(clave, hash.salt, hash.derivada.length, {

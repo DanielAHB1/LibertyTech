@@ -284,6 +284,27 @@ async function generarPlanilla(datos) {
 
     const idPlanilla = insert.recordset[0].id_planilla;
 
+    // Conserva el detalle individual para consultas y futuros recálculos de ISR.
+    for (const boleta of boletas) {
+      await new sql.Request(transaction)
+        .input('id_planilla', sql.Int, idPlanilla)
+        .input('id_empleado', sql.Int, boleta.id_empleado)
+        .input('salario_bruto', sql.Decimal(10, 2), boleta.salario_bruto)
+        .input('renta_gravada', sql.Decimal(10, 2), boleta.renta_gravada)
+        .input('isss', sql.Decimal(10, 2), boleta.deducciones.isss)
+        .input('afp', sql.Decimal(10, 2), boleta.deducciones.afp)
+        .input('isr', sql.Decimal(10, 2), boleta.deducciones.isr)
+        .input('total_deducciones', sql.Decimal(10, 2), boleta.deducciones.total)
+        .input('salario_neto', sql.Decimal(10, 2), boleta.salario_neto)
+        .query(`INSERT INTO Detalle_Planilla (
+          id_planilla, id_empleado, salario_bruto, renta_gravada,
+          isss, afp, isr, total_deducciones, salario_neto
+        ) VALUES (
+          @id_planilla, @id_empleado, @salario_bruto, @renta_gravada,
+          @isss, @afp, @isr, @total_deducciones, @salario_neto
+        )`);
+    }
+
     await transaction.commit();
 
     return {

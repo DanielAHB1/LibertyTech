@@ -26,6 +26,19 @@ class InventarioController {
         }
     }
 
+    async consultarAlertas(req, res) {
+        try {
+            const idSucursal = req.query.id_sucursal ? Number(req.query.id_sucursal) : null;
+            if (req.query.id_sucursal && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({ ok: false, mensaje: 'id_sucursal debe ser un entero positivo' });
+            }
+            const alertasStockMinimo = await Inventariorecetas.obtenerAlertasStockMinimo(null, idSucursal);
+            return res.status(200).json({ ok: true, alertasStockMinimo });
+        } catch (error) {
+            return res.status(500).json({ ok: false, mensaje: 'Error al consultar alertas', detalle: error.message });
+        }
+    }
+
     async consultarMovimientos(req, res) {
         try {
             const idSucursal = req.query.id_sucursal ? Number(req.query.id_sucursal) : null;
@@ -116,7 +129,7 @@ class InventarioController {
             }
 
             const productos = await Inventariorecetas.obtenerProductosElaborados(idSucursal);
-            return res.status(200).json({ ok: true, productos });
+            return res.status(200).json({ ok: true, elaborados: productos });
         } catch (error) {
             return res.status(500).json({
                 ok: false,
@@ -138,7 +151,7 @@ class InventarioController {
             }
 
             const receta = await Inventariorecetas.obtenerReceta(idProducto, idSucursal);
-            return res.status(200).json({ ok: true, receta });
+            return res.status(200).json({ ok: true, ingredientes: receta });
         } catch (error) {
             return res.status(500).json({
                 ok: false,

@@ -1,4 +1,9 @@
 node_modules/
 jspm_packages/
 
-//cada uno descargue el backend y frontend de forma local 
+# Cada integrante instala las dependencias de forma local.
+
+# Variables de entorno locales
+.env
+.env.*
+!.env.example

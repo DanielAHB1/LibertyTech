@@ -35,8 +35,6 @@ const filtrarPorSucursal = (data, idSucursal) => {
     ];
     return lista.filter(
         (p) =>
-            p.id_sucursal === undefined ||
-            p.id_sucursal === null ||
             Number(p.id_sucursal) === Number(idSucursal)
     );
 };
@@ -44,8 +42,7 @@ const filtrarPorSucursal = (data, idSucursal) => {
 // Pide el inventario de una sucursal específica
 const pedirProductos = async (idSucursal) => {
     const res = await axios
-        .get(`${API_URL}/inventario/estado`, { params: { id_sucursal: idSucursal } })
-        .catch(() => ({ data: {} }));
+        .get(`${API_URL}/inventario/estado`, { params: { id_sucursal: idSucursal } });
     return filtrarPorSucursal(res.data, idSucursal);
 };
 
@@ -147,6 +144,11 @@ export default function ModuloComprasProveedores() {
         padding: '18px 20px'
     };
 
+    const cambiarPestana = (nuevaTab) => {
+        setMensaje(null);
+        setTab(nuevaTab);
+    };
+
     // Recarga todo (botón "Actualizar Datos" y después de guardar)
     const cargarDatos = async () => {
         setCargando(true);
@@ -218,6 +220,11 @@ export default function ModuloComprasProveedores() {
                         : { ...it, id_producto: '' }
                 )
             );
+        }).catch((err) => {
+            if (!activo) return;
+            setProductos([]);
+            setItems([{ id_producto: '', cantidad: '', costo_unitario: '' }]);
+            setMensaje({ tipo: 'error', texto: err.response?.data?.mensaje || 'No se pudo cargar el inventario de la sucursal.' });
         });
 
         return () => {
@@ -532,7 +539,11 @@ export default function ModuloComprasProveedores() {
                             aria-label="Seleccionar sucursal"
                             style={{ ...estiloInputInline, fontWeight: '600' }}
                             value={formCompra.id_sucursal}
-                            onChange={(e) => setFormCompra({ ...formCompra, id_sucursal: Number(e.target.value) })}
+                            onChange={(e) => {
+                                setFormCompra({ ...formCompra, id_sucursal: Number(e.target.value) });
+                                setProductos([]);
+                                setItems([{ id_producto: '', cantidad: '', costo_unitario: '' }]);
+                            }}
                         >
                             <option value={1}>01 - Escalón</option>
                             <option value={2}>02 - Santa Elena</option>
@@ -816,7 +827,7 @@ export default function ModuloComprasProveedores() {
                                     required
                                 >
                                     <option value="">-- Producto / Insumo --</option>
-                                    {productos.map((prod) => (
+                                    {productos.filter((prod) => Number(prod.id_sucursal) === Number(formCompra.id_sucursal)).map((prod) => (
                                         <option key={prod.id_producto} value={prod.id_producto}>
                                             #{prod.id_producto} - {prod.nombre} ({prod.unidad})
                                         </option>
@@ -1074,6 +1085,8 @@ export default function ModuloComprasProveedores() {
                                     <thead>
                                         <tr style={estiloEncabezadoTabla}>
                                             <th>Factura</th>
+                                            <th>Sucursal</th>
+                                            <th>Detalle</th>
                                             <th>Proveedor</th>
                                             <th>Fecha</th>
                                             <th>Estado</th>
@@ -1084,6 +1097,15 @@ export default function ModuloComprasProveedores() {
                                         {compras.map((c) => (
                                             <tr key={c.id_compra} style={{ borderBottom: `1px solid ${PALETA.arena}` }}>
                                                 <td>{c.numero_factura}</td>
+                                                <td>{c.id_sucursal ?? 'Sin registro'}</td>
+                                                <td>{c.detalle?.length ? (
+                                                    <details>
+                                                        <summary>Ver productos</summary>
+                                                        {c.detalle.map((d, i) => (
+                                                            <div key={i}>{d.nombre_producto}: {d.cantidad} {d.unidad} × ${Number(d.costo_unitario).toFixed(4)}</div>
+                                                        ))}
+                                                    </details>
+                                                ) : 'Sin detalle histórico'}</td>
                                                 <td>{c.proveedor_empresa || '-'}</td>
                                                 <td>{String(c.fecha_compra).slice(0, 10)}</td>
                                                 <td
