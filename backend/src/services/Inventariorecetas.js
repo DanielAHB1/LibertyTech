@@ -444,112 +444,31 @@ class Inventariorecetas {
         return result.recordset;
     }
 
-    async crearProductoCatalogo(datos) {
-        const { id_sucursal, nombre, tipo, precio, unidad, costo_unitario, stock_actual, stock_minimo } = datos;
-        const tipoNormalizado = String(tipo || '').toUpperCase();
-
-        if (!['ELABORADO', 'REVENTA'].includes(tipoNormalizado)) {
-            throw new Error('El tipo de producto debe ser ELABORADO o REVENTA');
-        }
-        if (!nombre || !String(nombre).trim()) {
-            throw new Error('El nombre del producto es obligatorio');
-        }
-
+    async obtenerReceta(idProducto, idSucursal = null) {
         const pool = await getPool();
-        const result = await pool.request()
-            .input('id_sucursal', sql.Int, id_sucursal || 1)
-            .input('nombre', sql.NVarChar(120), String(nombre).trim())
-            .input('tipo', sql.NVarChar(15), tipoNormalizado)
-            .input('precio', sql.Decimal(10, 2), precio ?? 0)
-            .input('unidad', sql.NVarChar(15), unidad ? String(unidad).trim() : 'unidad')
-            .input('costo_unitario', sql.Decimal(10, 4), costo_unitario ?? 0)
-            .input('stock_actual', sql.Decimal(12, 3), stock_actual ?? 0)
-            .input('stock_minimo', sql.Decimal(12, 3), stock_minimo ?? 0)
-            .query(`
-                INSERT INTO Productos (id_sucursal, nombre, tipo, precio, unidad, costo_unitario, stock_actual, stock_minimo, activo)
-                OUTPUT INSERTED.*
-                VALUES (@id_sucursal, @nombre, @tipo, @precio, @unidad, @costo_unitario, @stock_actual, @stock_minimo, 1)
-            `);
+        const request = pool.request()
+            .input('id_producto', sql.Int, idProducto);
 
-        return result.recordset[0];
-    }
-
-    async actualizarProducto(idProducto, datos) {
-        const id = Number(idProducto);
-        if (!Number.isInteger(id) || id <= 0) {
-            throw new Error('ID de producto invalido');
+        let filtroSucursal = '';
+        if (idSucursal !== null && idSucursal !== undefined) {
+            request.input('id_sucursal', sql.Int, idSucursal);
+            filtroSucursal = `
+                AND p.id_sucursal = @id_sucursal
+                AND EXISTS (
+                    SELECT 1
+                    FROM Productos elaborado
+                    WHERE elaborado.id_producto = r.id_producto_elaborado
+                      AND elaborado.id_sucursal = @id_sucursal
+                )
+            `;
         }
 
-        const pool = await getPool();
-        const actualRes = await pool.request()
-            .input('id_producto', sql.Int, id)
-            .query(`SELECT * FROM Productos WHERE id_producto = @id_producto`);
-
-        if (actualRes.recordset.length === 0) {
-            throw new Error(`El producto con Id ${id} no existe`);
-        }
-
-        const actual = actualRes.recordset[0];
-        const nombre = datos.nombre !== undefined ? String(datos.nombre).trim() : actual.nombre;
-        if (!nombre) {
-            throw new Error('El nombre del producto no puede quedar vacio');
-        }
-
-        const result = await pool.request()
-            .input('id_producto', sql.Int, id)
-            .input('nombre', sql.NVarChar(120), nombre)
-            .input('precio', sql.Decimal(10, 2), datos.precio ?? actual.precio)
-            .input('unidad', sql.NVarChar(15), datos.unidad ? String(datos.unidad).trim() : actual.unidad)
-            .input('costo_unitario', sql.Decimal(10, 4), datos.costo_unitario ?? actual.costo_unitario)
-            .input('stock_minimo', sql.Decimal(12, 3), datos.stock_minimo ?? actual.stock_minimo)
-            .query(`
-                UPDATE Productos
-                SET nombre = @nombre,
-                    precio = @precio,
-                    unidad = @unidad,
-                    costo_unitario = @costo_unitario,
-                    stock_minimo = @stock_minimo
-                OUTPUT INSERTED.*
-                WHERE id_producto = @id_producto
-            `);
-
-        return result.recordset[0];
-    }
-
-    async desactivarProducto(idProducto) {
-        const id = Number(idProducto);
-        if (!Number.isInteger(id) || id <= 0) {
-            throw new Error('ID de producto invalido');
-        }
-
-        const pool = await getPool();
-        const result = await pool.request()
-            .input('id_producto', sql.Int, id)
-            .query(`
-                UPDATE Productos
-                SET activo = 0
-                OUTPUT INSERTED.*
-                WHERE id_producto = @id_producto
-            `);
-
-        if (result.recordset.length === 0) {
-            throw new Error(`El producto con Id ${id} no existe`);
-        }
-
-        return result.recordset[0];
-    }
-
-    //para consultar los ingredientes de una receta por id de los productos elaborados:
-
-    async obtenerReceta(idProducto) {
-        const pool = await getPool();
-        const result = await pool.request()
-            .input('id_producto', sql.Int, idProducto)
-            .query(`
-                SELECT r.id_receta, r.id_producto_elaborado, r.id_insumo, r.cantidad_requerida, p.nombre, p.unidad
+        const result = await request.query(`
+                SELECT r.id_receta, r.id_producto_elaborado, r.id_insumo, r.cantidad_requerida, p.nombre, p.unidad, p.id_sucursal, p.activo
                 FROM Recetas r
                 INNER JOIN Productos p ON r.id_insumo = p.id_producto
-                WHERE r.id_producto_elaborado = @id_producto AND p.activo = 1
+                WHERE r.id_producto_elaborado = @id_producto
+                ${filtroSucursal}
             `);
 
         return result.recordset;

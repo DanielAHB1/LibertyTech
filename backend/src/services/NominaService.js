@@ -1,15 +1,14 @@
+
 const { getPool, sql } = require('../config/db');
 
 // Tasas de deducción del trabajador.
-
 const TASAS = Object.freeze({
   ISSS_TRABAJADOR: 0.03,
   AFP_TRABAJADOR: 0.0725,
   ISSS_TECHO_QUINCENAL: 500
 });
 
-// Tabla de retención quincenal que utiliza actualmente el proyecto.
-
+// Tabla de retención quincenal actual.
 const TABLA_ISR_QUINCENAL = Object.freeze([
   { hasta: 275.00, tasa: 0, exceso: 0, cuotaFija: 0 },
   { hasta: 447.62, tasa: 0.10, exceso: 275.00, cuotaFija: 8.83 },
@@ -17,26 +16,32 @@ const TABLA_ISR_QUINCENAL = Object.freeze([
   { hasta: Infinity, tasa: 0.30, exceso: 1019.05, cuotaFija: 144.28 }
 ]);
 
-// Redondea los resultados a dos decimales.
+// Crea errores de validación HTTP 400.
+function crearErrorValidacion(mensaje) {
+  const error = new Error(mensaje);
+  error.statusCode = 400;
+  return error;
+}
 
+// Redondea los resultados a dos decimales.
 function dinero(valor) {
   return Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
 }
 
 // Verifica que el salario sea un número mayor que cero.
-
 function validarNumeroPositivo(valor, nombre) {
   const numero = Number(valor);
 
   if (!Number.isFinite(numero) || numero <= 0) {
-    throw new Error(`${nombre} debe ser un número mayor a cero.`);
+    throw crearErrorValidacion(
+      `${nombre} debe ser un número mayor a cero.`
+    );
   }
 
   return numero;
 }
 
 // Calcula el ISSS con el límite salarial quincenal.
-
 function calcularISSS(salarioBruto) {
   return dinero(
     Math.min(Number(salarioBruto), TASAS.ISSS_TECHO_QUINCENAL) *
@@ -45,13 +50,11 @@ function calcularISSS(salarioBruto) {
 }
 
 // Calcula la cotización del AFP.
-
 function calcularAFP(salarioBruto) {
   return dinero(Number(salarioBruto) * TASAS.AFP_TRABAJADOR);
 }
 
 // Calcula la retención de renta según el tramo correspondiente.
-
 function calcularISRQuincenal(rentaGravada) {
   const base = dinero(Math.max(0, Number(rentaGravada) || 0));
   const tramo = TABLA_ISR_QUINCENAL.find(x => base <= x.hasta);
@@ -66,7 +69,6 @@ function calcularISRQuincenal(rentaGravada) {
 }
 
 // Genera la boleta de pago de un empleado.
-
 function calcularBoleta(empleado) {
   const salarioMensual = validarNumeroPositivo(
     empleado.salario_mensual,
@@ -103,10 +105,11 @@ function calcularBoleta(empleado) {
 }
 
 // Comprueba que la fecha exista y tenga el formato correcto.
-
 function validarFecha(fecha, campo) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ''))) {
-    throw new Error(`${campo} debe tener formato YYYY-MM-DD.`);
+    throw crearErrorValidacion(
+      `${campo} debe tener formato YYYY-MM-DD.`
+    );
   }
 
   const [y, m, d] = fecha.split('-').map(Number);
@@ -117,17 +120,20 @@ function validarFecha(fecha, campo) {
     f.getUTCMonth() !== m - 1 ||
     f.getUTCDate() !== d
   ) {
-    throw new Error(`${campo} no es una fecha válida.`);
+    throw crearErrorValidacion(
+      `${campo} no es una fecha válida.`
+    );
   }
 }
 
 // Solo permite períodos del 1 al 15 o del 16 al último día del mes.
-
 function validarPeriodo(datos) {
   const idSucursal = Number(datos.id_sucursal);
 
   if (!Number.isInteger(idSucursal) || idSucursal <= 0) {
-    throw new Error('id_sucursal debe ser un entero positivo.');
+    throw crearErrorValidacion(
+      'id_sucursal debe ser un entero positivo.'
+    );
   }
 
   validarFecha(datos.periodo_inicio, 'periodo_inicio');
@@ -159,19 +165,19 @@ function validarPeriodo(datos) {
     fin.getUTCMonth() === mes;
 
   if (!primeraQuincena && !segundaQuincena) {
-    throw new Error(
+    throw crearErrorValidacion(
       'El período debe ser del día 1 al 15 o del 16 al último día del mismo mes.'
     );
   }
 
   if (datos.periodo_inicio > datos.periodo_fin) {
-    throw new Error(
+    throw crearErrorValidacion(
       'La fecha inicial no puede ser posterior a la fecha final.'
     );
   }
 
   if (datos.fecha_pago < datos.periodo_fin) {
-    throw new Error(
+    throw crearErrorValidacion(
       'La fecha de pago no puede ser anterior al fin del período.'
     );
   }
@@ -180,7 +186,6 @@ function validarPeriodo(datos) {
 }
 
 // Genera la planilla y evita períodos superpuestos en la misma sucursal.
-
 async function generarPlanilla(datos) {
   const idSucursal = validarPeriodo(datos);
   const pool = await getPool();
@@ -212,7 +217,6 @@ async function generarPlanilla(datos) {
     }
 
     // Solo se incluyen empleados activos de la sucursal.
-
     const empleadosResult = await new sql.Request(transaction)
       .input('id_sucursal', sql.Int, idSucursal)
       .query(`
@@ -241,7 +245,6 @@ async function generarPlanilla(datos) {
     }
 
     // Calcula las boletas y el total neto de la planilla.
-
     const boletas = empleados.map(calcularBoleta);
 
     const totalNeto = dinero(
@@ -319,7 +322,6 @@ async function generarPlanilla(datos) {
 }
 
 // Obtiene las planillas, opcionalmente filtradas por sucursal.
-
 async function obtenerPlanillas(idSucursal) {
   const pool = await getPool();
   const request = pool.request();
@@ -340,7 +342,7 @@ async function obtenerPlanillas(idSucursal) {
     const id = Number(idSucursal);
 
     if (!Number.isInteger(id) || id <= 0) {
-      throw new Error(
+      throw crearErrorValidacion(
         'id_sucursal debe ser un entero positivo.'
       );
     }
@@ -362,7 +364,6 @@ async function obtenerPlanillas(idSucursal) {
 }
 
 // Busca una boleta dentro de una planilla ya generada.
-
 async function obtenerBoletaIndividual(idPlanilla, idEmpleado) {
   const planillaId = Number(idPlanilla);
   const empleadoId = Number(idEmpleado);
@@ -373,11 +374,10 @@ async function obtenerBoletaIndividual(idPlanilla, idEmpleado) {
     !Number.isInteger(empleadoId) ||
     empleadoId <= 0
   ) {
-    const error = new Error(
+    const error = crearErrorValidacion(
       'Los identificadores de planilla y empleado deben ser enteros positivos.'
     );
 
-    error.statusCode = 400;
     throw error;
   }
 
@@ -437,14 +437,14 @@ async function obtenerBoletaIndividual(idPlanilla, idEmpleado) {
 }
 
 module.exports = {
-    TASAS,
-    TABLA_ISR_QUINCENAL,
-    calcularISSS,
-    calcularAFP,
-    calcularISRQuincenal,
-    calcularBoleta,
-    validarPeriodo,
-    generarPlanilla,
-    obtenerPlanillas,
-    obtenerBoletaIndividual
+  TASAS,
+  TABLA_ISR_QUINCENAL,
+  calcularISSS,
+  calcularAFP,
+  calcularISRQuincenal,
+  calcularBoleta,
+  validarPeriodo,
+  generarPlanilla,
+  obtenerPlanillas,
+  obtenerBoletaIndividual
 };

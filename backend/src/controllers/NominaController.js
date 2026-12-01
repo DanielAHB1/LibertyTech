@@ -1,9 +1,9 @@
+
 const NominaService = require('../services/NominaService');
 
 class NominaController {
-  
-  // Genera una nueva planilla.
 
+  // Genera una nueva planilla.
   async generar(req, res) {
     try {
       const {
@@ -13,7 +13,12 @@ class NominaController {
         fecha_pago
       } = req.body || {};
 
-      if (!id_sucursal || !periodo_inicio || !periodo_fin || !fecha_pago) {
+      if (
+        !id_sucursal ||
+        !periodo_inicio ||
+        !periodo_fin ||
+        !fecha_pago
+      ) {
         return res.status(400).json({
           ok: false,
           mensaje: 'Debes enviar id_sucursal, periodo_inicio, periodo_fin y fecha_pago.'
@@ -50,7 +55,6 @@ class NominaController {
   }
 
   // Consulta todas las planillas o las de una sucursal específica.
-
   async listar(req, res) {
     try {
       const planillas = await NominaService.obtenerPlanillas(
@@ -64,8 +68,7 @@ class NominaController {
       });
 
     } catch (error) {
-      const status = error.statusCode ||
-        (error.message.includes('id_sucursal') ? 400 : 500);
+      const status = error.statusCode || 500;
 
       if (status === 500) {
         console.error('Error al consultar nómina:', error);
@@ -81,7 +84,6 @@ class NominaController {
   }
 
   // Consulta la boleta de un empleado dentro de una planilla.
-
   async obtenerBoleta(req, res) {
     try {
       const resultado = await NominaService.obtenerBoletaIndividual(

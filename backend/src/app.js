@@ -18,7 +18,7 @@ app.use(cors());
 app.use(express.json());
 
 
-app.get('/api/prueba', async (req, res) => {
+app.get('/api/prueba', verificarToken, permitirRoles('GERENTE'), async (req, res) => {
   try {
     const pool = await getPool();
     const result = await pool
@@ -31,10 +31,10 @@ app.get('/api/prueba', async (req, res) => {
       sucursales: result.recordset,
     });
   } catch (error) {
+    console.error('Error en la prueba de conexión:', error.message);
     res.status(500).json({
       ok: false,
       mensaje: 'Error al consultar SQL Server',
-      error: error.message,
     });
   }
 });

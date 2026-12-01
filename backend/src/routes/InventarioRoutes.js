@@ -3,7 +3,11 @@ const router = express.Router();
 const InventarioController = require('../controllers/InventarioController');
 const { verificarToken, permitirRoles, restringirSucursal } = require('../middlewares/auth');
 
-router.use(verificarToken, restringirSucursal);
+router.use(
+  verificarToken,
+  permitirRoles('GERENTE', 'BARISTA'),
+  restringirSucursal
+);
 
 router.get('/estado', (req, res) => InventarioController.obtenerEstadoInventario(req, res));
 router.get('/alertas', (req, res) => InventarioController.obtenerAlertas(req, res));

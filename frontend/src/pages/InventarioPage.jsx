@@ -23,8 +23,11 @@ import {
   ModalFooter,
 } from 'reactstrap';
 import { inventarioService } from '../services/inventarioService';
+import { useSesion } from '../rrhh_login_pantalla-caja/context/SesionContext.jsx';
 
 const InventarioPage = () => {
+  const { usuario } = useSesion();
+
   // Estados principales de datos
   const [insumos, setInsumos] = useState([]);
   const [productosReventa, setProductosReventa] = useState([]);
@@ -34,7 +37,10 @@ const InventarioPage = () => {
   const [alertasBackend, setAlertasBackend] = useState([]);
 
   // Estados de interfaz y filtros
-  const [sucursalActiva, setSucursalActiva] = useState(1);
+  const [sucursalActiva, setSucursalActiva] = useState(() => {
+    const idSucursal = Number(usuario?.id_sucursal);
+    return Number.isInteger(idSucursal) && idSucursal > 0 ? idSucursal : 1;
+  });
   const [seccionTabla, setSeccionTabla] = useState('BODEGA'); // BODEGA | CATALOGO | KARDEX
   const [filtroTabla, setFiltroTabla] = useState('TODOS');
   const [filtroEstadoCatalogo, setFiltroEstadoCatalogo] = useState('ACTIVOS'); // ACTIVOS | INACTIVOS | TODOS
@@ -526,6 +532,7 @@ const InventarioPage = () => {
                   className="kafe-input fw-semibold"
                   style={{ width: '175px' }}
                   value={sucursalActiva}
+                  disabled={usuario?.rol !== 'GERENTE'}
                   onChange={(e) => handleCambiarSucursal(Number(e.target.value))}
                 >
                   <option value={1}>01 - Escalón</option>
