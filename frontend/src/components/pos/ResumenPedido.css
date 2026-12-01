@@ -1,0 +1,297 @@
+/* Panel que presenta el pedido con la paleta Café de Otoño. */
+.pos-pedido {
+  margin-top: 32px;
+  padding: 32px;
+  border: 1px solid #dccab3;
+  border-radius: 24px;
+  background-color: #f3ede3;
+  color: #4a3326;
+}
+
+.pos-pedido h2 {
+  margin: 0 0 24px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+/* Lista de productos sin viñetas y con separación uniforme. */
+.pos-pedido__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pos-pedido__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 0;
+  border-bottom: 1px solid #dccab3;
+}
+
+.pos-pedido__item div {
+  flex: 1;
+  min-width: 0;
+}
+
+.pos-pedido__item strong {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pos-pedido__item > strong {
+  flex-shrink: 0;
+  color: #5b1e2d;
+  white-space: nowrap;
+}
+
+.pos-pedido__item p {
+  margin: 8px 0 0;
+  color: rgba(74, 51, 38, 0.72);
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+}
+
+/* Separa el subtotal y destaca el importe acumulado. */
+.pos-pedido__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dccab3;
+}
+
+.pos-pedido__total span {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pos-pedido__total strong {
+  color: #5b1e2d;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+/* Ajusta los espacios para pantallas pequeñas. */
+@media (max-width: 480px) {
+  .pos-pedido {
+    padding: 24px 18px;
+  }
+
+  .pos-pedido__item {
+    gap: 12px;
+  }
+
+  .pos-pedido__total strong {
+    font-size: 22px;
+  }
+}
+
+/* Evita una línea duplicada antes del subtotal. */
+.pos-pedido__item:last-child {
+  border-bottom: none;
+}
+
+/* Ordena el nombre, importe y botón de eliminación. */
+.pos-pedido__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  row-gap: 8px;
+}
+
+.pos-pedido__item > div {
+  grid-column: 1;
+  grid-row: 1 / 3;
+}
+
+.pos-pedido__item > strong {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+}
+
+/* Botón discreto para retirar productos del pedido. */
+.pos-pedido__eliminar {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  padding: 6px 12px;
+  border: 1px solid #dccab3;
+  border-radius: 999px;
+  background: transparent;
+  color: #5b1e2d;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pos-pedido__eliminar:hover {
+  background: #5b1e2d;
+  color: #f3ede3;
+}
+
+.pos-pedido__eliminar:focus-visible {
+  outline: 2px solid #c76a4a;
+  outline-offset: 3px;
+}
+
+/* Agrupa los controles de cantidad en un selector compacto. */
+.pos-pedido__cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 4px;
+  border: 1px solid #dccab3;
+  border-radius: 999px;
+}
+
+/* Botones circulares para aumentar y disminuir unidades. */
+.pos-pedido__cantidad button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #dccab3;
+  color: #4a3326;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pos-pedido__cantidad button:hover:not(:disabled) {
+  background: #5b1e2d;
+  color: #f3ede3;
+}
+
+.pos-pedido__cantidad button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Mantiene centrado el número de unidades. */
+.pos-pedido__cantidad span {
+  min-width: 18px;
+  text-align: center;
+  color: #4a3326;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pos-pedido__cantidad button:focus-visible {
+  outline: 2px solid #c76a4a;
+  outline-offset: 3px;
+}
+
+/* Separa la opción de vaciar del subtotal. */
+.pos-pedido__vaciar {
+  margin-top: 24px;
+}
+
+/* Mantiene los botones acordes con Café de Otoño. */
+.pos-pedido__vaciar button {
+  padding: 11px 20px;
+  border: 1px solid #dccab3;
+  border-radius: 999px;
+  background: transparent;
+  color: #5b1e2d;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Organiza el mensaje y las opciones de confirmación. */
+.pos-pedido__confirmacion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pos-pedido__confirmacion p {
+  width: 100%;
+  margin: 0 0 8px;
+  color: #4a3326;
+  font-size: 14px;
+}
+
+/* Destaca la acción que elimina todo el pedido. */
+.pos-pedido__confirmacion button:first-of-type {
+  background: #5b1e2d;
+  border-color: #5b1e2d;
+  color: #f3ede3;
+}
+
+.pos-pedido__confirmacion button:first-of-type:hover {
+  background: #4a3326;
+  border-color: #4a3326;
+}
+
+/* Resalta las opciones secundarias al pasar el mouse. */
+.pos-pedido__vaciar > button:hover,
+.pos-pedido__confirmacion button:last-of-type:hover {
+  background: #dccab3;
+  color: #4a3326;
+}
+
+.pos-pedido__vaciar button:focus-visible {
+  outline: 2px solid #c76a4a;
+  outline-offset: 3px;
+}
+
+/* Presenta el desglose del IVA sin alterar el total del pedido. */
+.pos-pedido__desglose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dccab3;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  color: #4a3326;
+}
+
+.pos-pedido__desglose > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pos-pedido__desglose > div span:last-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Mantiene el total como importe principal. */
+.pos-pedido__total {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+.pos-pedido__nota {
+  margin: 12px 0 0;
+  color: rgba(74, 51, 38, 0.7);
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+

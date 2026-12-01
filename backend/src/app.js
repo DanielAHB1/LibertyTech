@@ -9,6 +9,9 @@ const nominaRoutes = require('./routes/NominaRoutes');
 const empleadosRoutes = require('./routes/EmpleadosRoutes');
 const comprasRoutes = require('./routes/ComprasyProveedoresRoutes');
 
+const authRoutes = require('./routes/AuthRoutes');
+const sucursalesRoutes = require('./routes/SucursalesRoutes');
+const { verificarToken } = require('./middlewares/auth');
 
 const app = express();
 app.use(cors());
@@ -38,12 +41,14 @@ app.get('/api/prueba', async (req, res) => {
 });
 
 app.use('/api/caja', cajaRoutes);
-app.use('/api/ventas', VentasRoutes);
+app.use('/api/ventas', verificarToken, VentasRoutes); // requiere sesión iniciada
 app.use('/api/inventario', InventarioRoutes);
 app.use('/api/productos', productosRoutes);
 app.use('/api/nomina', nominaRoutes);
 app.use('/api/empleados', empleadosRoutes);
 app.use('/api', comprasRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/sucursales', sucursalesRoutes);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
