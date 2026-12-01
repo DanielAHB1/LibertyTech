@@ -37,8 +37,7 @@ LibertyTech/
 ├── database/
 │   ├── schema.sql           # crea la base y todas las tablas
 │   ├── Seed.sql             # datos de prueba (sucursales, empleados, productos, usuarios…)
-│   ├── usuarios.sql         # agrega el login a una base existente
-│   └── Migracion_Empleado_Activo.sql
+│   └── usuarios.sql         # agrega el login a una base existente
 └── frontend/
     ├── vite.config.js       # proxy de /api hacia el backend
     └── src/
@@ -76,7 +75,7 @@ En SSMS, ejecutar **en este orden** (Archivo → Abrir → F5):
 1. `database/schema.sql`
 2. `database/Seed.sql`
 
-> `schema.sql` crea las tablas desde cero. Si la base **LibertyTech** ya existe, primero elimínela (clic derecho → Eliminar → marcar "Cerrar conexiones existentes") o use los scripts de migración (`usuarios.sql`, `Migracion_Empleado_Activo.sql`) para no perder datos.
+> `schema.sql` crea las tablas desde cero. Si la base **LibertyTech** ya existe, primero elimínela (clic derecho → Eliminar → marcar "Cerrar conexiones existentes").
 
 ### 4. Backend
 
