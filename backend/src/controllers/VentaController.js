@@ -177,7 +177,7 @@ const registrarVenta = async (req, res) => {
       const prodRes = await new sql.Request(transaction)
         .input("id_producto", sql.Int, item.id_producto)
         .input("id_sucursal", sql.Int, id_sucursal).query(`
-          select id_producto, nombre, tipo, precio 
+          select id_producto, nombre, tipo, precio, activo 
           from Productos 
           where id_producto = @id_producto and id_sucursal = @id_sucursal
         `);
@@ -191,6 +191,14 @@ const registrarVenta = async (req, res) => {
       }
 
       const producto = prodRes.recordset[0];
+      if (!producto.activo) {
+        await transaction.rollback();
+        return res.status(400).json({
+          ok: false,
+          mensaje: `El producto "${producto.nombre}" se encuentra desactivado`,
+        });
+      }
+
       if (producto.tipo === "INSUMO") {
         await transaction.rollback();
         return res.status(400).json({
@@ -295,7 +303,7 @@ const registrarVenta = async (req, res) => {
         WHERE id_caja = @id_caja
       `);
 
-    //descontar productos del inventario
+    //descontar productos del inventario y registrar referencia en Kardex
     const productosParaDescontar = detalleProcesado.map((item) => ({
       productoId: item.id_producto,
       cantidad: item.cantidad,
@@ -304,6 +312,7 @@ const registrarVenta = async (req, res) => {
     const resultadoInventario = await Inventariorecetas.descontarporventa(
       productosParaDescontar,
       transaction,
+      `${tipo_comprobante} #${nuevoCorrelativo}`,
     );
 
     await transaction.commit();
@@ -331,6 +340,7 @@ const registrarVenta = async (req, res) => {
     const esErrorValidacion =
       msm.includes("invalido") ||
       msm.includes("no existe") ||
+      msm.includes("desactivado") ||
       msm.includes("no tiene una receta") ||
       msm.includes("Tipo de producto no valido") ||
       msm.includes("Stock insuficiente");
