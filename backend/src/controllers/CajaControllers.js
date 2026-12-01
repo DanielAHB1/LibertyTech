@@ -1,7 +1,7 @@
 const { getPool, sql } = require('../config/db');
-// Parte de este codigo fue hecho con ayuda de IA
+// Parte de este codigo esta hecho con ayuda de IA
 
-// Helpers de validacion para 
+// Helpers de validación 
 const esEnteroPositivo = (valor) => {
   if (valor === undefined || valor === null || typeof valor === 'boolean') return false;
   if (typeof valor === 'string' && valor.trim() === '') return false;
@@ -16,11 +16,71 @@ const esMontoValido = (valor) => {
   return Number.isFinite(num) && num >= 0;
 };
 
-// 1. Obtener el historial de turnos de caja
+// Extraer el JWT (req.usuario) 
+const obtenerEmpleadoAutenticado = async (req, executor) => {
+  if (!req.usuario) {
+    return { error: { status: 401, mensaje: 'Debes iniciar sesión para continuar' } };
+  }
+
+  const idEmpleadoToken = req.usuario.id_empleado ?? req.usuario.id;
+  if (!esEnteroPositivo(idEmpleadoToken)) {
+    return { error: { status: 401, mensaje: 'Token inválido: identidad de empleado no encontrada' } };
+  }
+
+  const empRes = await new sql.Request(executor)
+    .input('id_empleado', sql.Int, Number(idEmpleadoToken))
+    .query(`
+      SELECT id_empleado, id_sucursal, nombre, apellido, cargo
+      FROM Empleado
+      WHERE id_empleado = @id_empleado
+    `);
+
+  if (empRes.recordset.length === 0) {
+    return { error: { status: 401, mensaje: 'El empleado autenticado no existe en el sistema' } };
+  }
+
+  const empBD = empRes.recordset[0];
+  const rolEfectivo = req.usuario.rol || empBD.cargo;
+
+  if (
+    req.usuario.id_sucursal !== undefined &&
+    Number(req.usuario.id_sucursal) !== empBD.id_sucursal
+  ) {
+    return {
+      error: {
+        status: 403,
+        mensaje: 'La sucursal del token no coincide con la sucursal asignada al empleado',
+      },
+    };
+  }
+
+  return {
+    empleado: {
+      ...empBD,
+      rol: rolEfectivo,
+    },
+  };
+};
+
+// 1. Obtener el historial de turnos de caja filtrado por la sucursal del token
 const listarCajas = async (req, res) => {
   try {
     const pool = await getPool();
-    const result = await pool.request().query(`
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, pool);
+    if (authError) {
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
+    }
+
+    const request = pool.request();
+    request.input('id_sucursal', sql.Int, empleado.id_sucursal);
+
+    let filtroEmpleado = '';
+    if (empleado.rol !== 'GERENTE') {
+      request.input('id_empleado', sql.Int, empleado.id_empleado);
+      filtroEmpleado = 'AND c.id_empleado = @id_empleado';
+    }
+
+    const result = await request.query(`
       SELECT 
         c.*,
         s.nombre AS sucursal,
@@ -28,6 +88,8 @@ const listarCajas = async (req, res) => {
       FROM Caja c
       INNER JOIN Sucursal s ON c.id_sucursal = s.id_sucursal
       INNER JOIN Empleado e ON c.id_empleado = e.id_empleado
+      WHERE c.id_sucursal = @id_sucursal
+      ${filtroEmpleado}
       ORDER BY c.id_caja DESC
     `);
 
@@ -37,7 +99,7 @@ const listarCajas = async (req, res) => {
   }
 };
 
-// 2. Consultar si existe una caja ABIERTA en una sucursal
+// 2. Consultar si existe una caja ABIERTA en la sucursal del usuario autenticado
 const obtenerCajaActiva = async (req, res) => {
   try {
     const { id_sucursal } = req.params;
@@ -50,6 +112,18 @@ const obtenerCajaActiva = async (req, res) => {
     }
 
     const pool = await getPool();
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, pool);
+    if (authError) {
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
+    }
+
+    if (Number(id_sucursal) !== empleado.id_sucursal) {
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'No tienes permiso para consultar la caja de otra sucursal',
+      });
+    }
+
     const result = await pool
       .request()
       .input('id_sucursal', sql.Int, Number(id_sucursal))
@@ -76,7 +150,7 @@ const obtenerCajaActiva = async (req, res) => {
   }
 };
 
-// 3. Apertura de caja protegida contra concurrencia (POST /api/caja/abrir)
+// 3. Apertura de caja validada con req.usuario y protegida contra concurrencia
 const abrirCaja = async (req, res) => {
   const { id_sucursal, id_empleado, monto_inicial } = req.body;
 
@@ -87,10 +161,10 @@ const abrirCaja = async (req, res) => {
     });
   }
 
-  if (!esEnteroPositivo(id_empleado)) {
+  if (id_empleado !== undefined && !esEnteroPositivo(id_empleado)) {
     return res.status(400).json({
       ok: false,
-      mensaje: 'id_empleado es obligatorio y debe ser un entero positivo',
+      mensaje: 'id_empleado debe ser un entero positivo válido',
     });
   }
 
@@ -108,7 +182,30 @@ const abrirCaja = async (req, res) => {
     transaction = new sql.Transaction(pool);
     await transaction.begin();
 
-    // Bloquear la sucursal serializa solicitudes simultáneas de apertura en la misma sucursal
+    // Validar identidad del empleado contra req.usuario (JWT)
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, transaction);
+    if (authError) {
+      await transaction.rollback();
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
+    }
+
+    if (id_empleado !== undefined && Number(id_empleado) !== empleado.id_empleado) {
+      await transaction.rollback();
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'No puedes abrir una caja a nombre de otro empleado',
+      });
+    }
+
+    if (Number(id_sucursal) !== empleado.id_sucursal) {
+      await transaction.rollback();
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'No tienes permiso para abrir caja en otra sucursal',
+      });
+    }
+
+    // Bloquear la sucursal serializa solicitudes simultáneas de apertura
     const sucRes = await new sql.Request(transaction)
       .input('id_sucursal', sql.Int, Number(id_sucursal))
       .query(`
@@ -122,32 +219,6 @@ const abrirCaja = async (req, res) => {
       return res.status(404).json({
         ok: false,
         mensaje: 'La sucursal especificada no existe',
-      });
-    }
-
-    // Validar identidad del empleado y que pertenezca a la sucursal
-    const empRes = await new sql.Request(transaction)
-      .input('id_empleado', sql.Int, Number(id_empleado))
-      .query(`
-        SELECT id_empleado, id_sucursal, nombre, apellido, cargo
-        FROM Empleado
-        WHERE id_empleado = @id_empleado
-      `);
-
-    if (empRes.recordset.length === 0) {
-      await transaction.rollback();
-      return res.status(404).json({
-        ok: false,
-        mensaje: 'El empleado especificado no existe',
-      });
-    }
-
-    const empleado = empRes.recordset[0];
-    if (empleado.id_sucursal !== Number(id_sucursal)) {
-      await transaction.rollback();
-      return res.status(400).json({
-        ok: false,
-        mensaje: `El empleado ${empleado.nombre} ${empleado.apellido} no pertenece a esta sucursal`,
       });
     }
 
@@ -171,8 +242,8 @@ const abrirCaja = async (req, res) => {
     const montoInicialRedondeado = Number(Number(monto_inicial).toFixed(2));
 
     const result = await new sql.Request(transaction)
-      .input('id_sucursal', sql.Int, Number(id_sucursal))
-      .input('id_empleado', sql.Int, Number(id_empleado))
+      .input('id_sucursal', sql.Int, empleado.id_sucursal)
+      .input('id_empleado', sql.Int, empleado.id_empleado)
       .input('monto_inicial', sql.Decimal(10, 2), montoInicialRedondeado)
       .query(`
         INSERT INTO Caja (id_sucursal, id_empleado, monto_inicial, estado)
@@ -197,7 +268,7 @@ const abrirCaja = async (req, res) => {
   }
 };
 
-// 4. Cierre y cuadre individual por método de pago (PUT /api/caja/cerrar/:id_caja)
+// 4. Cierre y cuadre individual validando identidad con req.usuario y bloqueo coordinado con ventas
 const cerrarCaja = async (req, res) => {
   const { id_caja } = req.params;
   const { efectivo_fisico, tarjeta_voucher, bitcoin_confirmado, id_empleado } = req.body;
@@ -235,7 +306,23 @@ const cerrarCaja = async (req, res) => {
     transaction = new sql.Transaction(pool);
     await transaction.begin();
 
-    // Bloquear la fila de la caja para evitar cierres simultáneos
+    // Validar identidad del empleado contra req.usuario (JWT)
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, transaction);
+    if (authError) {
+      await transaction.rollback();
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
+    }
+
+    if (id_empleado !== undefined && Number(id_empleado) !== empleado.id_empleado) {
+      await transaction.rollback();
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'El id_empleado enviado no coincide con el usuario autenticado',
+      });
+    }
+
+    // Bloquear la fila de Caja con UPDLOCK, HOLDLOCK
+    // Si hay una venta en proceso sobre esta caja, espera a que termine antes de sumar Venta
     const cajaResult = await new sql.Request(transaction)
       .input('id_caja', sql.Int, Number(id_caja))
       .query(`
@@ -255,40 +342,20 @@ const cerrarCaja = async (req, res) => {
       return res.status(400).json({ ok: false, mensaje: 'Esta caja ya fue cerrada anteriormente' });
     }
 
-    // Validar identidad del empleado si se envía en la solicitud de cierre
-    if (id_empleado !== undefined) {
-      const empRes = await new sql.Request(transaction)
-        .input('id_empleado', sql.Int, Number(id_empleado))
-        .query(`
-          SELECT id_empleado, id_sucursal, nombre, apellido, cargo
-          FROM Empleado
-          WHERE id_empleado = @id_empleado
-        `);
+    if (empleado.id_sucursal !== caja.id_sucursal) {
+      await transaction.rollback();
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'No tienes permiso para cerrar la caja de otra sucursal',
+      });
+    }
 
-      if (empRes.recordset.length === 0) {
-        await transaction.rollback();
-        return res.status(404).json({
-          ok: false,
-          mensaje: 'El empleado que intenta cerrar la caja no existe',
-        });
-      }
-
-      const empCierre = empRes.recordset[0];
-      if (empCierre.id_sucursal !== caja.id_sucursal) {
-        await transaction.rollback();
-        return res.status(400).json({
-          ok: false,
-          mensaje: `El empleado ${empCierre.nombre} ${empCierre.apellido} no pertenece a la sucursal de esta caja`,
-        });
-      }
-
-      if (empCierre.id_empleado !== caja.id_empleado && empCierre.cargo !== 'GERENTE') {
-        await transaction.rollback();
-        return res.status(403).json({
-          ok: false,
-          mensaje: 'Solo el cajero que abrió el turno o un GERENTE de la sucursal puede cerrar esta caja',
-        });
-      }
+    if (empleado.id_empleado !== caja.id_empleado && empleado.rol !== 'GERENTE') {
+      await transaction.rollback();
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'Solo el cajero que abrió el turno o un GERENTE de la sucursal puede cerrar esta caja',
+      });
     }
 
     // Calcular totales reales registrados en Venta durante este turno dentro de la transacción

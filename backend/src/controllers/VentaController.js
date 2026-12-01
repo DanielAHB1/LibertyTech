@@ -1,6 +1,6 @@
 const { getPool, sql } = require('../config/db');
 const Inventariorecetas = require('../services/Inventariorecetas');
-//Parte de este codigo fue hecgo con IA
+//Parte de este codigo fue hecho con ayuda de IA
 
 // Helpers de validación estricta en servidor
 const esEnteroPositivo = (valor) => {
@@ -10,74 +10,82 @@ const esEnteroPositivo = (valor) => {
   return Number.isInteger(num) && num > 0;
 };
 
+// Extraer el JWT
+const obtenerEmpleadoAutenticado = async (req, executor) => {
+  if (!req.usuario) {
+    return { error: { status: 401, mensaje: 'Debes iniciar sesión para continuar' } };
+  }
+
+  const idEmpleadoToken = req.usuario.id_empleado ?? req.usuario.id;
+  if (!esEnteroPositivo(idEmpleadoToken)) {
+    return { error: { status: 401, mensaje: 'Token inválido: identidad de empleado no encontrada' } };
+  }
+
+  const empRes = await new sql.Request(executor)
+    .input('id_empleado', sql.Int, Number(idEmpleadoToken))
+    .query(`
+      SELECT id_empleado, id_sucursal, nombre, apellido, cargo
+      FROM Empleado
+      WHERE id_empleado = @id_empleado
+    `);
+
+  if (empRes.recordset.length === 0) {
+    return { error: { status: 401, mensaje: 'El empleado autenticado no existe en el sistema' } };
+  }
+
+  const empBD = empRes.recordset[0];
+  const rolEfectivo = req.usuario.rol || empBD.cargo;
+
+  if (
+    req.usuario.id_sucursal !== undefined &&
+    Number(req.usuario.id_sucursal) !== empBD.id_sucursal
+  ) {
+    return {
+      error: {
+        status: 403,
+        mensaje: 'La sucursal del token no coincide con la sucursal asignada al empleado',
+      },
+    };
+  }
+
+  return {
+    empleado: {
+      ...empBD,
+      rol: rolEfectivo,
+    },
+  };
+};
+
 // Formatos fiscales
 const REGEX_NIT = /^(\d{4}-\d{6}-\d{3}-\d{1}|\d{8}-\d{1})$/;
 const REGEX_NRC = /^\d{1,8}-\d{1}$/;
 
-// 1. Mostrar ventas con control de permisos por sucursal y cargo (GET /api/ventas)
+// 1. Mostrar ventas usando el JWT
 const MostrarVentas = async (req, res) => {
   try {
-    const idEmpleadoRaw = req.query.id_empleado ?? req.headers['x-empleado-id'];
-    const idSucursalRaw = req.query.id_sucursal;
-
-    if (idSucursalRaw !== undefined && !esEnteroPositivo(idSucursalRaw)) {
-      return res.status(400).json({
-        ok: false,
-        mensaje: 'El parámetro id_sucursal debe ser un entero positivo',
-      });
-    }
-
     const pool = await getPool();
-    const request = pool.request();
-    const condiciones = [];
-
-    if (idEmpleadoRaw !== undefined) {
-      if (!esEnteroPositivo(idEmpleadoRaw)) {
-        return res.status(400).json({
-          ok: false,
-          mensaje: 'El parámetro id_empleado debe ser un entero positivo',
-        });
-      }
-
-      const empRes = await pool
-        .request()
-        .input('id_empleado', sql.Int, Number(idEmpleadoRaw))
-        .query('SELECT id_empleado, id_sucursal, cargo FROM Empleado WHERE id_empleado = @id_empleado');
-
-      if (empRes.recordset.length === 0) {
-        return res.status(404).json({ ok: false, mensaje: 'El empleado solicitante no existe' });
-      }
-
-      const emp = empRes.recordset[0];
-
-      if (idSucursalRaw !== undefined && Number(idSucursalRaw) !== emp.id_sucursal) {
-        return res.status(403).json({
-          ok: false,
-          mensaje: 'No tienes permiso para consultar ventas de otra sucursal',
-        });
-      }
-
-      // GERENTE ve todas las ventas de su sucursal; CAJERO y BARISTA solo sus propias ventas
-      request.input('perm_sucursal', sql.Int, emp.id_sucursal);
-      condiciones.push('v.id_sucursal = @perm_sucursal');
-
-      if (emp.cargo !== 'GERENTE') {
-        request.input('perm_empleado', sql.Int, emp.id_empleado);
-        condiciones.push('v.id_empleado = @perm_empleado');
-      }
-    } else if (idSucursalRaw !== undefined) {
-      request.input('filtro_sucursal', sql.Int, Number(idSucursalRaw));
-      condiciones.push('v.id_sucursal = @filtro_sucursal');
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, pool);
+    if (authError) {
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
     }
 
-    const whereClause = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
+    const request = pool.request();
+    request.input('id_sucursal', sql.Int, empleado.id_sucursal);
+
+    // GERENTE ve todas las ventas de su sucursal; CAJERO y BARISTA solo ven las suyas
+    let filtroEmpleado = '';
+    if (empleado.rol !== 'GERENTE') {
+      request.input('id_empleado', sql.Int, empleado.id_empleado);
+      filtroEmpleado = 'AND v.id_empleado = @id_empleado';
+    }
 
     const result = await request.query(`
       SELECT v.*, s.nombre AS sucursal, CONCAT(e.nombre, ' ', e.apellido) AS cajero
       FROM Venta v
       INNER JOIN Sucursal s ON v.id_sucursal = s.id_sucursal
       INNER JOIN Empleado e ON v.id_empleado = e.id_empleado
-      ${whereClause}
+      WHERE v.id_sucursal = @id_sucursal
+      ${filtroEmpleado}
       ORDER BY v.id_venta DESC
     `);
 
@@ -92,12 +100,10 @@ const MostrarVentas = async (req, res) => {
   }
 };
 
-// 2. Mostrar venta por ID con validación de permisos (GET /api/ventas/:id_venta)
+// 2. Mostrar venta por ID validando dell JWT
 const VentaId = async (req, res) => {
   try {
     const { id_venta } = req.params;
-    const idEmpleadoRaw = req.query.id_empleado ?? req.headers['x-empleado-id'];
-
     if (!esEnteroPositivo(id_venta)) {
       return res.status(400).json({
         ok: false,
@@ -106,6 +112,10 @@ const VentaId = async (req, res) => {
     }
 
     const pool = await getPool();
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, pool);
+    if (authError) {
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
+    }
 
     const result = await pool
       .request()
@@ -124,38 +134,18 @@ const VentaId = async (req, res) => {
 
     const venta = result.recordset[0];
 
-    if (idEmpleadoRaw !== undefined) {
-      if (!esEnteroPositivo(idEmpleadoRaw)) {
-        return res.status(400).json({
-          ok: false,
-          mensaje: 'El parámetro id_empleado debe ser un entero positivo',
-        });
-      }
+    if (venta.id_sucursal !== empleado.id_sucursal) {
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'No tienes permiso para consultar comprobantes de otra sucursal',
+      });
+    }
 
-      const empRes = await pool
-        .request()
-        .input('id_empleado', sql.Int, Number(idEmpleadoRaw))
-        .query('SELECT id_empleado, id_sucursal, cargo FROM Empleado WHERE id_empleado = @id_empleado');
-
-      if (empRes.recordset.length === 0) {
-        return res.status(404).json({ ok: false, mensaje: 'El empleado solicitante no existe' });
-      }
-
-      const emp = empRes.recordset[0];
-
-      if (venta.id_sucursal !== emp.id_sucursal) {
-        return res.status(403).json({
-          ok: false,
-          mensaje: 'No tienes permiso para consultar comprobantes de otra sucursal',
-        });
-      }
-
-      if (emp.cargo !== 'GERENTE' && venta.id_empleado !== emp.id_empleado) {
-        return res.status(403).json({
-          ok: false,
-          mensaje: 'Solo un GERENTE o el empleado que emitió esta venta puede consultarla',
-        });
-      }
+    if (empleado.rol !== 'GERENTE' && venta.id_empleado !== empleado.id_empleado) {
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'Solo un GERENTE o el empleado que emitió esta venta puede consultarla',
+      });
     }
 
     res.json({
@@ -170,7 +160,7 @@ const VentaId = async (req, res) => {
   }
 };
 
-// 3. Registrar venta validando cantidades, identidad y datos fiscales CCF en servidor
+// 3. Registrar venta con validación de JWT, bloqueo coordinado de Caja
 const registrarVenta = async (req, res) => {
   const {
     id_sucursal,
@@ -279,34 +269,36 @@ const registrarVenta = async (req, res) => {
     transaction = new sql.Transaction(pool);
     await transaction.begin();
 
-    // 1. Validar que el empleado exista y pertenezca a la sucursal
-    const empRes = await new sql.Request(transaction)
-      .input('id_empleado', sql.Int, Number(id_empleado))
-      .query(`
-        SELECT id_empleado, id_sucursal, nombre, apellido
-        FROM Empleado
-        WHERE id_empleado = @id_empleado
-      `);
-
-    if (empRes.recordset.length === 0) {
+    // 1. Validar identidad del empleado y sucursal contra req.usuario (JWT)
+    const { empleado, error: authError } = await obtenerEmpleadoAutenticado(req, transaction);
+    if (authError) {
       await transaction.rollback();
-      return res.status(404).json({ ok: false, mensaje: 'El empleado especificado no existe' });
+      return res.status(authError.status).json({ ok: false, mensaje: authError.mensaje });
     }
 
-    if (empRes.recordset[0].id_sucursal !== Number(id_sucursal)) {
+    if (Number(id_empleado) !== empleado.id_empleado) {
       await transaction.rollback();
-      return res.status(400).json({
+      return res.status(403).json({
         ok: false,
-        mensaje: 'El empleado no pertenece a la sucursal donde se intenta facturar',
+        mensaje: 'No puedes registrar una venta a nombre de otro empleado',
       });
     }
 
-    // 2. Revisar si hay una caja abierta en esa sucursal
+    if (Number(id_sucursal) !== empleado.id_sucursal) {
+      await transaction.rollback();
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'No tienes permiso para facturar en otra sucursal',
+      });
+    }
+
+    // 2. Bloquear la Caja ABIERTA con UPDLOCK, HOLDLOCK
+    // Impide que la caja se cierre mientras esta venta está en curso
     const cajaRes = await new sql.Request(transaction)
       .input('id_sucursal', sql.Int, Number(id_sucursal))
       .query(`
-        SELECT TOP 1 id_caja 
-        FROM Caja 
+        SELECT TOP 1 id_caja, estado
+        FROM Caja WITH (UPDLOCK, HOLDLOCK)
         WHERE id_sucursal = @id_sucursal AND estado = 'ABIERTA'
         ORDER BY id_caja DESC
       `);
@@ -451,7 +443,7 @@ const registrarVenta = async (req, res) => {
         WHERE id_caja = @id_caja
       `);
 
-    //descontar productos del inventario y registrar referencia en Kardex
+    // 8. Descontar dentro de la transacción
     const productosParaDescontar = detalleProcesado.map((item) => ({
       productoId: item.id_producto,
       cantidad: item.cantidad,
@@ -463,7 +455,6 @@ const registrarVenta = async (req, res) => {
       `${tipo_comprobante} #${nuevoCorrelativo}`,
     );
 
-    // 9. Único commit global
     await transaction.commit();
 
     const ventaCreada = ventaRes.recordset[0];
