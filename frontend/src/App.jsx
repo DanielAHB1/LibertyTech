@@ -6,6 +6,7 @@ import ComprasProveedores from "./pages/ComprasProveedores";
 import RRHH from "./rrhh_login_pantalla-caja/RRHH";
 import { SesionProvider } from "./rrhh_login_pantalla-caja/context/SesionProvider.jsx";
 import RutaProtegida from "./rrhh_login_pantalla-caja/components/RutaProtegida.jsx";
+import Layout from "./rrhh_login_pantalla-caja/components/Layout.jsx";
 
 function App() {
   return (
@@ -20,32 +21,16 @@ function App() {
 
           {/* Cada pantalla valida que el rol del usuario tenga permiso (utils/permisos.js). */}
           <Route
-            path="/inventario"
             element={
               <RutaProtegida>
-                <InventarioPage />
+                <Layout />
               </RutaProtegida>
             }
-          />
-
-          <Route
-            path="/compras"
-            element={
-              <RutaProtegida>
-                <ComprasProveedores />
-              </RutaProtegida>
-            }
-          />
-
-          {/* El cajero debe iniciar sesión para acceder al POS. */}
-          <Route
-            path="/pos"
-            element={
-              <RutaProtegida>
-                <POSPage />
-              </RutaProtegida>
-            }
-          />
+          >
+            <Route path="/inventario" element={<InventarioPage />} />
+            <Route path="/compras" element={<ComprasProveedores />} />
+            <Route path="/pos" element={<POSPage />} />
+          </Route>
 
           {/* Conserva las rutas de Login, Caja y RRHH. */}
           <Route path="/*" element={<RRHH />} />

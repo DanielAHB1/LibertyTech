@@ -40,4 +40,14 @@ const permitirRoles = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { verificarToken, permitirRoles };
+const restringirSucursal = (req, res, next) => {
+  if (!req.usuario || req.usuario.rol === 'GERENTE') return next();
+
+  const pedida = req.query.id_sucursal ?? req.body?.id_sucursal;
+  if (pedida !== undefined && pedida !== '' && Number(pedida) !== Number(req.usuario.id_sucursal)) {
+    return res.status(403).json({ ok: false, mensaje: 'Solo puedes consultar la información de tu sucursal' });
+  }
+  next();
+};
+
+module.exports = { verificarToken, permitirRoles, restringirSucursal };

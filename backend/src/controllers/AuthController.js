@@ -1,18 +1,7 @@
-const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { getPool, sql } = require('../config/db');
 
-// Las contraseñas se guardan con hash scrypt (módulo crypto incluido en Node).
-// Formato guardado en la BD: scrypt$<salt>$<hash>
-const verificarClave = (clave, claveGuardada) => {
-  const [algoritmo, salt, hashGuardado] = String(claveGuardada).split('$');
-  if (algoritmo !== 'scrypt' || !salt || !hashGuardado) return false;
-
-  const hashGuardadoBuffer = Buffer.from(hashGuardado, 'hex');
-  const hashCalculado = crypto.scryptSync(clave, salt, hashGuardadoBuffer.length);
-  // timingSafeEqual compara sin revelar información por el tiempo de respuesta
-  return crypto.timingSafeEqual(hashCalculado, hashGuardadoBuffer);
-};
+const verificarClave = (clave, claveGuardada) => clave === claveGuardada;
 
 // POST /api/auth/login  body: { usuario, clave }
 const login = async (req, res) => {
