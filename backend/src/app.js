@@ -7,6 +7,8 @@ const InventarioRoutes = require('./routes/InventarioRoutes');
 const productosRoutes = require('./routes/ProductosRoutes');
 const nominaRoutes = require('./routes/NominaRoutes');
 const empleadosRoutes = require('./routes/EmpleadosRoutes');
+const comprasRoutes = require('./routes/ComprasyProveedoresRoutes');
+
 const authRoutes = require('./routes/AuthRoutes');
 const sucursalesRoutes = require('./routes/SucursalesRoutes');
 const { verificarToken } = require('./middlewares/auth');
@@ -44,6 +46,7 @@ app.use('/api/inventario', InventarioRoutes);
 app.use('/api/productos', productosRoutes);
 app.use('/api/nomina', nominaRoutes);
 app.use('/api/empleados', empleadosRoutes);
+app.use('/api', comprasRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/sucursales', sucursalesRoutes);
 
