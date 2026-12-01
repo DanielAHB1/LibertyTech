@@ -4,11 +4,50 @@ import { CLAVE_TOKEN } from '../rrhh_login_pantalla-caja/services/http.js';
 
 const API_URL = '/api';
 
+// Paleta "Café de Otoño"
+const PALETA = {
+    granate: '#5B1E2D',
+    terracota: '#C76A4A',
+    arena: '#DCCAB3',
+    crema: '#F3EDE3',
+    cafeOscuro: '#4A3326',
+    blancoSuave: '#FAF7F2',
+    arenaClara: '#EFE5D8',
+    exitoFondo: '#E3EFE6',
+    exitoTexto: '#24472D',
+    errorFondo: '#F6E3E6',
+    errorTexto: '#5B1E2D'
+};
+
 axios.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem(CLAVE_TOKEN);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
+    const token = sessionStorage.getItem(CLAVE_TOKEN);
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    return config;
 });
+
+// Une insumos y productos de reventa y deja solo los de la sucursal indicada.
+// Si el backend ya filtra por sucursal, este filtro no estorba;
+// si los registros no traen id_sucursal, se dejan pasar.
+const filtrarPorSucursal = (data, idSucursal) => {
+    const lista = [
+        ...(data?.insumos || []),
+        ...(data?.productosReventa || [])
+    ];
+    return lista.filter(
+        (p) =>
+            p.id_sucursal === undefined ||
+            p.id_sucursal === null ||
+            Number(p.id_sucursal) === Number(idSucursal)
+    );
+};
+
+// Pide el inventario de una sucursal específica
+const pedirProductos = async (idSucursal) => {
+    const res = await axios
+        .get(`${API_URL}/inventario/estado`, { params: { id_sucursal: idSucursal } })
+        .catch(() => ({ data: {} }));
+    return filtrarPorSucursal(res.data, idSucursal);
+};
 
 export default function ModuloComprasProveedores() {
     // Para saber qué pestaña está abierta
@@ -19,7 +58,8 @@ export default function ModuloComprasProveedores() {
     const [productos, setProductos] = useState([]);
     const [compras, setCompras] = useState([]);
     const [cuentasPorPagar, setCuentasPorPagar] = useState([]);
-// Mensajes de feedback (de éxito o error)
+
+    // Mensajes de feedback (de éxito o error)
     const [mensaje, setMensaje] = useState(null);
     const [cargando, setCargando] = useState(true);
 
@@ -107,32 +147,21 @@ export default function ModuloComprasProveedores() {
         padding: '18px 20px'
     };
 
-    const cambiarPestana = (nuevaTab) => {
-        setMensaje(null);
-        setTab(nuevaTab);
-    };
-
-    // Mostrar proveedores, productos, compras y cuentas por pagar
+    // Recarga todo (botón "Actualizar Datos" y después de guardar)
     const cargarDatos = async () => {
         setCargando(true);
         try {
-            const [resProv, resInv, resCompras, resCxp] = await Promise.all([
+            const [resProv, resCompras, resCxp, listaProd] = await Promise.all([
                 axios.get(`${API_URL}/proveedores`),
-                axios.get(`${API_URL}/inventario/estado`).catch(() => ({ data: {} })),
                 axios.get(`${API_URL}/compras`),
-                axios.get(`${API_URL}/cuentas-por-pagar`)
+                axios.get(`${API_URL}/cuentas-por-pagar`),
+                pedirProductos(formCompra.id_sucursal)
             ]);
 
             setProveedores(resProv.data.proveedores || []);
             setCompras(resCompras.data.compras || []);
             setCuentasPorPagar(resCxp.data.cuentasPorPagar || []);
-
-            // Combina insumos y productos de reventa del endpoint de inventario si está disponible
-            const listaInv = [
-                ...(resInv.data.insumos || []),
-                ...(resInv.data.productosReventa || [])
-            ];
-            setProductos(listaInv);
+            setProductos(listaProd);
         } catch (err) {
             setMensaje({
                 tipo: 'error',
@@ -143,26 +172,20 @@ export default function ModuloComprasProveedores() {
         }
     };
 
+    // Carga inicial: proveedores, compras y cuentas por pagar
     useEffect(() => {
         let activo = true;
 
         Promise.all([
             axios.get(`${API_URL}/proveedores`),
-            axios.get(`${API_URL}/inventario/estado`).catch(() => ({ data: {} })),
             axios.get(`${API_URL}/compras`),
             axios.get(`${API_URL}/cuentas-por-pagar`)
         ])
-            .then(([resProv, resInv, resCompras, resCxp]) => {
+            .then(([resProv, resCompras, resCxp]) => {
                 if (!activo) return;
                 setProveedores(resProv.data.proveedores || []);
                 setCompras(resCompras.data.compras || []);
                 setCuentasPorPagar(resCxp.data.cuentasPorPagar || []);
-
-                const listaInv = [
-                    ...(resInv.data.insumos || []),
-                    ...(resInv.data.productosReventa || [])
-                ];
-                setProductos(listaInv);
             })
             .catch((err) => {
                 if (!activo) return;
@@ -172,14 +195,35 @@ export default function ModuloComprasProveedores() {
                 });
             })
             .finally(() => {
-                if (!activo) return;
-                setCargando(false);
+                if (activo) setCargando(false);
             });
 
         return () => {
             activo = false;
         };
     }, []);
+
+    // Productos: se cargan al inicio y cada vez que cambia la sucursal
+    useEffect(() => {
+        let activo = true;
+
+        pedirProductos(formCompra.id_sucursal).then((lista) => {
+            if (!activo) return;
+            setProductos(lista);
+            // Si una línea tenía un producto que no existe en esta sucursal, se limpia
+            setItems((prev) =>
+                prev.map((it) =>
+                    lista.some((p) => String(p.id_producto) === String(it.id_producto))
+                        ? it
+                        : { ...it, id_producto: '' }
+                )
+            );
+        });
+
+        return () => {
+            activo = false;
+        };
+    }, [formCompra.id_sucursal]);
 
     // Agrega una nueva fila de insumo/producto al formulario de compra
     const agregarLinea = () => {
@@ -192,10 +236,10 @@ export default function ModuloComprasProveedores() {
         setItems((prev) => prev.filter((_, i) => i !== index));
     };
 
-    // Actualiza un campo de una fila específica
+    // Actualiza un campo de una fila específica (sin mutar el estado)
     const cambiarLinea = (index, campo, valor) => {
         setItems((prev) =>
-            prev.map((fila, i) => (i === index ? { ...fila, [campo]: valor } : fila))
+            prev.map((it, i) => (i === index ? { ...it, [campo]: valor } : it))
         );
     };
 
@@ -232,8 +276,12 @@ export default function ModuloComprasProveedores() {
             return;
         }
 
+        const idSucursal = Number(formCompra.id_sucursal);
+
+        // Si Detalle_Compras no tiene la columna id_sucursal, quita esa línea
         const itemsLimpios = items.map((i) => ({
             id_producto: Number(i.id_producto),
+            id_sucursal: idSucursal,
             cantidad: Number(i.cantidad),
             costo_unitario: Number(i.costo_unitario)
         }));
@@ -248,7 +296,7 @@ export default function ModuloComprasProveedores() {
             const payload = {
                 ...formCompra,
                 id_proveedor: Number(formCompra.id_proveedor),
-                id_sucursal: Number(formCompra.id_sucursal),
+                id_sucursal: idSucursal,
                 dias_credito: formCompra.dias_credito === '' ? undefined : Number(formCompra.dias_credito),
                 items: itemsLimpios
             };
@@ -484,11 +532,7 @@ export default function ModuloComprasProveedores() {
                             aria-label="Seleccionar sucursal"
                             style={{ ...estiloInputInline, fontWeight: '600' }}
                             value={formCompra.id_sucursal}
-                            onChange={(e) => {
-                                const nuevaSucursal = Number(e.target.value);
-                                setFormCompra({ ...formCompra, id_sucursal: nuevaSucursal });
-                                setItems([{ id_producto: '', cantidad: '', costo_unitario: '' }]);
-                            }}
+                            onChange={(e) => setFormCompra({ ...formCompra, id_sucursal: Number(e.target.value) })}
                         >
                             <option value={1}>01 - Escalón</option>
                             <option value={2}>02 - Santa Elena</option>
@@ -742,6 +786,12 @@ export default function ModuloComprasProveedores() {
                     <h4 style={{ margin: '16px 0 10px', fontSize: '14px', fontWeight: '700', color: PALETA.cafeOscuro }}>
                         Detalle de Insumos / Productos
                     </h4>
+
+                    {productos.length === 0 && !cargando && (
+                        <div style={{ fontSize: '12px', color: PALETA.terracota, marginBottom: '8px', fontWeight: '600' }}>
+                            No hay productos o insumos disponibles para {sucursalActivaTexto}.
+                        </div>
+                    )}
 
                     {items.map((item, idx) => {
                         const subtotal = ((Number(item.cantidad) || 0) * (Number(item.costo_unitario) || 0)).toFixed(2);
