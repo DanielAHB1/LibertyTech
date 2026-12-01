@@ -156,9 +156,73 @@ INSERT INTO Venta (id_sucursal, id_empleado, id_caja, tipo_comprobante, numero_c
 (1, 2, 1, N'FCF', 2, N'Consumidor Final', NULL, NULL, N'BITCOIN', 3.76, 0.49, 4.25, N'[{"id_producto": 19, "nombre": "Mocha Grande", "tipo": "ELABORADO", "cantidad": 1, "precio": 4.25, "subtotal": 4.25}]');
 GO
 
--- 9. PLANILLA QUINCENAL DE REFERENCIA 
-INSERT INTO Planilla (id_sucursal, periodo_inicio, periodo_fin, fecha_pago, total, boletas_json) VALUES
-(1, '2026-11-01', '2026-11-15', '2026-11-15', 968.37, N'[{"id_empleado": 1, "nombre": "Carlos Andrés Méndez Rivera", "cargo": "GERENTE", "salario_quincenal": 600.0, "isss": 15.0, "afp": 43.5, "isr": 43.13, "total_deducciones": 101.63, "salario_neto": 498.37}, {"id_empleado": 2, "nombre": "Valeria Sofía López Castro", "cargo": "CAJERO", "salario_quincenal": 275.0, "isss": 8.25, "afp": 19.94, "isr": 1.18, "total_deducciones": 29.37, "salario_neto": 245.63}, {"id_empleado": 3, "nombre": "Diego Alejandro Gómez Pérez", "cargo": "BARISTA", "salario_quincenal": 250.0, "isss": 7.5, "afp": 18.13, "isr": 0.0, "total_deducciones": 25.63, "salario_neto": 224.37}]');
+
+-- 9. PLANILLA QUINCENAL 
+INSERT INTO Planilla (
+    id_sucursal,
+    periodo_inicio,
+    periodo_fin,
+    fecha_pago,
+    total,
+    boletas_json
+)
+VALUES (
+    1,
+    '2026-11-01',
+    '2026-11-15',
+    '2026-11-15',
+    963.90,
+    N'[
+        {
+            "id_empleado": 1,
+            "nombre": "Carlos Andrés Méndez Rivera",
+            "cargo": "GERENTE",
+            "dui": "04589123-4",
+            "salario_mensual": 1200.00,
+            "salario_bruto": 600.00,
+            "renta_gravada": 541.50,
+            "deducciones": {
+                "isss": 15.00,
+                "afp": 43.50,
+                "isr": 48.78,
+                "total": 107.28
+            },
+            "salario_neto": 492.72
+        },
+        {
+            "id_empleado": 2,
+            "nombre": "Valeria Sofía López Castro",
+            "cargo": "CAJERO",
+            "dui": "05123456-7",
+            "salario_mensual": 550.00,
+            "salario_bruto": 275.00,
+            "renta_gravada": 246.81,
+            "deducciones": {
+                "isss": 8.25,
+                "afp": 19.94,
+                "isr": 0.00,
+                "total": 28.19
+            },
+            "salario_neto": 246.81
+        },
+        {
+            "id_empleado": 3,
+            "nombre": "Diego Alejandro Gómez Pérez",
+            "cargo": "BARISTA",
+            "dui": "05897412-1",
+            "salario_mensual": 500.00,
+            "salario_bruto": 250.00,
+            "renta_gravada": 224.37,
+            "deducciones": {
+                "isss": 7.50,
+                "afp": 18.13,
+                "isr": 0.00,
+                "total": 25.63
+            },
+            "salario_neto": 224.37
+        }
+    ]'
+);
 GO
 
 -- 10. USUARIOS DE PRUEBA
