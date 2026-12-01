@@ -1,9 +1,20 @@
-const { getPool, sql } = require('../config/db');
+const { getPool, sql} = require('../config/db');
 const Inventariorecetas = require('./Inventariorecetas');
 
-class ComprasyProveedores {
-    async registrarCompra(datosCompra) {
-        const {
+// Helper para devolver códigos HTTP claros (400/404/409) en validaciones
+function crearError(mensaje, statusCode = 400) {
+    const err = new Error(mensaje);
+    err.statusCode = statusCode;
+    return err;
+}
+
+class ComprasyProveedores{
+
+    //para registrar una compra completa dentro de una sola transaccion (compra, detalle de compra, inventario y cuenta total por pagar)
+    async registrarCompra(datosCompra){
+
+        //
+        const{
             id_proveedor,
             id_sucursal = 1,
             numero_factura,
@@ -13,59 +24,96 @@ class ComprasyProveedores {
             items
         } = datosCompra;
 
-        const sucursalId = Number(id_sucursal);
-        if (!Number.isInteger(sucursalId) || sucursalId <= 0) {
-            throw new Error('El "id_sucursal" debe ser un número entero válido');
+        //condicional para validar que haya al menos un producto
+        if(!Number.isInteger(Number(id_proveedor)) || Number(id_proveedor) <= 0 || !Number.isInteger(Number(id_sucursal)) || Number(id_sucursal) <= 0 || typeof numero_factura !== 'string' || !numero_factura.trim() || numero_factura.trim().length > 50 || !Array.isArray(items) || items.length === 0) {
+            throw crearError('Datos de compra invalidos: se requiere "id_proveedor", "numero_factura" y al menos un item en "items"', 400);
         }
 
-        if (!id_proveedor || !numero_factura || !Array.isArray(items) || items.length === 0) {
-            throw new Error('Datos de compra invalidos: se requiere "id_proveedor", "numero_factura" y al menos un item en "items"');
+        //valida que estado_pago cumpla con el check de la tabla compras
+        const estadoNormalizado = String(estado_pago).toLocaleUpperCase();
+        if(!['PENDIENTE', 'PAGADA'].includes(estadoNormalizado)){
+            throw crearError('Estado de pago invalido: debe de ser PENDIENTE O PAGADA', 400);
         }
 
-        const estadoNormalizado = String(estado_pago).toUpperCase();
-        if (!['PENDIENTE', 'PAGADA'].includes(estadoNormalizado)) {
-            throw new Error('Estado de pago invalido: debe de ser PENDIENTE O PAGADA');
+        // para validar la fecha de compra y días de crédito
+        const fechaEmisionValidacion = fecha_compra ? new Date(fecha_compra) : new Date();
+        if (Number.isNaN(fechaEmisionValidacion.getTime())) {
+            throw crearError('La "fecha_compra" proporcionada no es válida', 400);
+        }
+        if (dias_credito !== undefined && dias_credito !== null && dias_credito !== '') {
+            const diasNum = Number(dias_credito);
+            if (!Number.isInteger(diasNum) || diasNum < 0) {
+                throw crearError('Los "dias_credito" deben ser un número entero mayor o igual a 0', 400);
+            }
         }
 
+        //abre una transaccion explicita:
         const pool = await getPool();
-        const transaction = new sql.Transaction(pool);
-        let txStarted = false;
+        const transaction = new sql.Transaction(pool); // [CORREGIDO] sql.Transaction con T mayúscula
 
         try {
             await transaction.begin();
-            txStarted = true;
 
+            const sucursal = await new sql.Request(transaction)
+                .input('id_sucursal', sql.Int, Number(id_sucursal))
+                .query('SELECT id_sucursal FROM Sucursal WHERE id_sucursal = @id_sucursal');
+            if (!sucursal.recordset.length) throw crearError('La sucursal no existe', 400);
+
+            //funcion para verificar que el proveedor exista y lee sus dias de dias_credito
             const reqProv = new sql.Request(transaction);
             reqProv.input('id_proveedor', sql.Int, Number(id_proveedor));
             const provResult = await reqProv.query(`
                 SELECT id_proveedor, empresa, dias_credito
-                FROM Proveedores
+                FROM proveedores WITH (UPDLOCK, HOLDLOCK)
                 WHERE id_proveedor = @id_proveedor
-            `);
+                `);
 
-            if (provResult.recordset.length === 0) {
-                throw new Error(`El proveedor con Id ${id_proveedor} no existe`);
-            }
+                if(provResult.recordset.length === 0){
+                    throw crearError(`El proveedor con Id ${id_proveedor} no existe`, 404);
+                }
 
-            const proveedor = provResult.recordset[0];
-            let montoTotal = 0;
-            const itemsNormalizados = [];
+                const proveedor = provResult.recordset[0];
 
-            for (const item of items) {
-                const productoId = Number(item.id_producto ?? item.id_insumo ?? item.productoId);
+                // Para evitar registrar repetidamente la misma factura del mismo proveedor
+                const facturaLimpia = String(numero_factura).trim();
+                const reqDup = new sql.Request(transaction);
+                reqDup.input('id_proveedor', sql.Int, Number(id_proveedor));
+                reqDup.input('numero_factura', sql.NVarChar(50), facturaLimpia);
+                const dupResult = await reqDup.query(`
+                    SELECT c.id_compra
+                    FROM Compras c
+                    INNER JOIN Proveedor_Compras pc ON pc.id_compra = c.id_compra
+                    WHERE pc.id_proveedor = @id_proveedor
+                      AND c.numero_factura = @numero_factura
+                `);
+                if (dupResult.recordset.length > 0) {
+                    throw crearError(`La factura "${facturaLimpia}" ya fue registrada para este proveedor`, 409);
+                }
+
+                let montoTotal = 0;
+                const itemsNormalizados = [];
+
+                //valida cada renglon y calcula los subtotales y totales en el backend
+                for(const item of items){
+                    const productoId = Number(item.id_producto ?? item.id_insumo ?? item.productoId);
                 const cantidad = Number(item.cantidad);
                 const costoUnitario = Number(Number(item.costo_unitario ?? item.costoUnitario).toFixed(4));
 
                 if (
                     !Number.isInteger(productoId) || productoId <= 0 ||
-                    Number.isNaN(cantidad) || cantidad <= 0 ||
-                    Number.isNaN(costoUnitario) || costoUnitario < 0
+                    !Number.isFinite(cantidad) || cantidad <= 0 || cantidad > 999999999.999 || Math.abs(cantidad * 1000 - Math.round(cantidad * 1000)) > 1e-5 ||
+                    !Number.isFinite(costoUnitario) || costoUnitario < 0 || costoUnitario > 999999.9999 ||
+                    item.cantidad === '' || item.cantidad == null || typeof item.cantidad === 'boolean' ||
+                    (item.costo_unitario ?? item.costoUnitario) === '' || (item.costo_unitario ?? item.costoUnitario) == null || typeof (item.costo_unitario ?? item.costoUnitario) === 'boolean'
                 ) {
                     throw crearError(`Item de compra inválido: productoId=${productoId}, cantidad=${cantidad}, costo=${costoUnitario}`, 400);
                 }
 
                 const subtotal = Number((cantidad * costoUnitario).toFixed(2));
                 montoTotal = Number((montoTotal + subtotal).toFixed(2));
+                if (!Number.isFinite(montoTotal) || montoTotal > 99999999.99) {
+                    throw crearError('El total de la compra supera el monto permitido', 400);
+                }
 
                 itemsNormalizados.push({
                     productoId,
@@ -75,22 +123,23 @@ class ComprasyProveedores {
                 });
             }
 
+            //calcula la fecha de cimpra y vencimiento (para seguimiento de la cuenta por pagar):
             const fechaEmision = fecha_compra ? new Date(fecha_compra) : new Date();
             const creditoDias = dias_credito !== undefined && dias_credito !== ''
-                ? Number(dias_credito)
-                : Number(proveedor.dias_credito || 0);
+            ? Number(dias_credito)
+            : Number(proveedor.dias_credito || 0);
             const fechaVencimiento = new Date(fechaEmision);
             fechaVencimiento.setDate(fechaVencimiento.getDate() + (Number.isNaN(creditoDias) ? 0 : creditoDias));
 
+            // Inserta los encabezados (proveedores, numero de factura, cuando se hizo la compra, etc) de la compra y recupera la fila creada
             const reqCompra = new sql.Request(transaction);
-            reqCompra.input('id_sucursal', sql.Int, sucursalId);
-            reqCompra.input('numero_factura', sql.NVarChar(50), String(numero_factura).trim());
+            reqCompra.input('id_sucursal', sql.Int, Number(id_sucursal));
+            reqCompra.input('numero_factura', sql.NVarChar(50), facturaLimpia);
             reqCompra.input('fecha_compra', sql.Date, fechaEmision);
             reqCompra.input('fecha_vencimiento', sql.Date, fechaVencimiento);
             reqCompra.input('estado_pago', sql.NVarChar(15), estadoNormalizado);
             reqCompra.input('total', sql.Decimal(10, 2), montoTotal);
 
-            // Nota: si tu tabla Compras aún no tiene columna id_sucursal, quita id_sucursal de este INSERT
             const compraInsert = await reqCompra.query(`
                 INSERT INTO Compras (id_sucursal, numero_factura, fecha_compra, fecha_vencimiento, estado_pago, total)
                 OUTPUT INSERTED.*
@@ -99,41 +148,27 @@ class ComprasyProveedores {
 
             const compraCreada = compraInsert.recordset[0];
 
-            const reqRelacion = new sql.Request(transaction);
-            reqRelacion.input('id_proveedor', sql.Int, Number(id_proveedor));
-            reqRelacion.input('id_compra', sql.Int, compraCreada.id_compra);
+        //registra la relacion entre el proveedor realiza una venta y la compra que se realiza, en la tabla proveedor_compras
+        const reqRelacion = new sql.Request(transaction);
+        reqRelacion.input('id_proveedor', sql.Int, Number(id_proveedor));
+        reqRelacion.input('id_compra', sql.Int, compraCreada.id_compra);
 
-            await reqRelacion.query(`
+        await reqRelacion.query(`
                 INSERT INTO Proveedor_Compras (id_proveedor, id_compra)
                 VALUES (@id_proveedor, @id_compra)
             `);
 
-            // Guarda el detalle histórico de cada línea de la factura si existe tabla Detalle_Compras
-            for (const det of itemsNormalizados) {
-                const reqDet = new sql.Request(transaction);
-                reqDet.input('id_compra', sql.Int, compraCreada.id_compra);
-                reqDet.input('id_producto', sql.Int, det.productoId);
-                reqDet.input('cantidad', sql.Decimal(12, 3), det.cantidad);
-                reqDet.input('costo_unitario', sql.Decimal(10, 4), det.costoUnitario);
-                reqDet.input('subtotal', sql.Decimal(10, 2), det.subtotal);
-
-                await reqDet.query(`
-                    IF OBJECT_ID(N'Detalle_Compras', N'U') IS NOT NULL
-                    BEGIN
-                        INSERT INTO Detalle_Compras (id_compra, id_producto, cantidad, costo_unitario, subtotal)
-                        VALUES (@id_compra, @id_producto, @cantidad, @costo_unitario, @subtotal)
-                    END
-                `);
-            }
+        // Suma existencias en Productos dentro de la misma transacción
+        //(se suma al stock actual para reabastecer a lo que este disponible)
 
             const resultadoInventario = await this.sumarInventarioEnTransaccion(
                 itemsNormalizados,
-                sucursalId,
+                Number(id_sucursal),
                 compraCreada.id_compra,
-                compraCreada.numero_factura,
                 transaction
             );
 
+            // Confirma todo si no hubo ningún error al realizar la transaccion
             await transaction.commit();
 
             return {
@@ -142,34 +177,28 @@ class ComprasyProveedores {
                     id_proveedor: proveedor.id_proveedor,
                     empresa: proveedor.empresa
                 },
-                compra: {
-                    ...compraCreada,
-                    id_sucursal: compraCreada.id_sucursal ?? sucursalId,
-                    detalle: itemsNormalizados
-                },
+                compra: { ...compraCreada, id_sucursal: Number(id_sucursal), detalle: itemsNormalizados },
                 inventario: resultadoInventario
             };
+
         } catch (error) {
-            if (txStarted) {
-                try {
-                    await transaction.rollback();
-                } catch (_) {
-                    // conserva el error original
-                }
-            }
+            // Revierte todos los cambios si ocurre cualquier fallo al insertarlos
+            try { await transaction.rollback(); } catch (_) { /* Conserva el error original. */ }
             throw error;
         }
     }
 
-    async sumarInventarioEnTransaccion(itemsNormalizados, idSucursal, idCompra, numeroFactura, transaction) {
+    // Suma existencias en Productos si se cumple la condicion en inventariorecetas y se actualiza el stock y lo muuestra
+    async sumarInventarioEnTransaccion(itemsNormalizados, idSucursal, idCompra, transaction) {
         const actualizados = [];
 
         for (const item of itemsNormalizados) {
             const reqLeer = new sql.Request(transaction);
             reqLeer.input('productoId', sql.Int, item.productoId);
 
+            // Bloquea la fila mientras se calcula y actualiza el nuevo stock
             const prodRes = await reqLeer.query(`
-                SELECT id_producto, id_sucursal, nombre, tipo, stock_actual, unidad, activo
+                SELECT id_producto, nombre, tipo, stock_actual, unidad, id_sucursal, activo
                 FROM Productos WITH (UPDLOCK, ROWLOCK)
                 WHERE id_producto = @productoId
             `);
@@ -179,22 +208,23 @@ class ComprasyProveedores {
             }
 
             const prodActual = prodRes.recordset[0];
-            if (prodActual.activo === false || prodActual.activo === 0) {
-                throw new Error(`El producto "${prodActual.nombre}" esta desactivado y no puede comprarse`);
+
+            // Para comprobar que el insumo/producto pertenezca a la sucursal de la compra
+            if (Number(prodActual.id_sucursal) !== Number(idSucursal)) {
+                throw crearError(
+                    `El producto "${prodActual.nombre}" (Id ${item.productoId}) no pertenece a la sucursal ${idSucursal}`,
+                    400
+                );
             }
 
-            const tipoNorm = String(prodActual.tipo || '').toUpperCase();
-            if (!['INSUMO', 'REVENTA'].includes(tipoNorm)) {
-                throw new Error(`Solo se pueden comprar insumos o productos de reventa activos. "${prodActual.nombre}" es de tipo "${prodActual.tipo}"`);
+            if (!prodActual.activo || !['INSUMO', 'REVENTA'].includes(prodActual.tipo)) {
+                throw crearError('Solo se pueden comprar insumos y productos de reventa activos', 400);
             }
-
-            if (idSucursal && prodActual.id_sucursal && Number(prodActual.id_sucursal) !== Number(idSucursal)) {
-                throw new Error(`El producto "${prodActual.nombre}" pertenece a otra sucursal`);
-            }
-
             const stockAnterior = Number(prodActual.stock_actual);
             const nuevoStock = Number((stockAnterior + item.cantidad).toFixed(3));
-            const sucursalMovimiento = prodActual.id_sucursal ?? idSucursal;
+            if (!Number.isFinite(nuevoStock) || nuevoStock > 999999999.999) {
+                throw crearError('El nuevo stock supera el máximo permitido', 400);
+            }
 
             const reqUpdate = new sql.Request(transaction);
             reqUpdate.input('nuevoStock', sql.Decimal(12, 3), nuevoStock);
@@ -210,23 +240,35 @@ class ComprasyProveedores {
                 WHERE id_producto = @productoId
             `);
 
-            if (typeof Inventariorecetas._registrarMovimiento === 'function') {
-                await Inventariorecetas._registrarMovimiento(transaction, {
-                    id_sucursal: sucursalMovimiento,
-                    id_producto: item.productoId,
-                    tipo_movimiento: 'COMPRA',
-                    cantidad: item.cantidad,
-                    stock_anterior: stockAnterior,
-                    stock_nuevo: nuevoStock,
-                    referencia: `Compra #${idCompra} (Factura ${numeroFactura})`
-                });
-            }
+            // El detalle y el movimiento se guardan en la misma transacción que la factura.
+            await new sql.Request(transaction)
+                .input('id_compra', sql.Int, idCompra)
+                .input('id_producto', sql.Int, item.productoId)
+                .input('nombre_producto', sql.NVarChar(120), prodActual.nombre)
+                .input('unidad', sql.NVarChar(15), prodActual.unidad)
+                .input('cantidad', sql.Decimal(12, 3), item.cantidad)
+                .input('costo_unitario', sql.Decimal(10, 4), item.costoUnitario)
+                .input('subtotal', sql.Decimal(10, 2), item.subtotal)
+                .query(`INSERT INTO Detalle_Compra (id_compra, id_producto, nombre_producto, unidad, cantidad, costo_unitario, subtotal)
+                    VALUES (@id_compra, @id_producto, @nombre_producto, @unidad, @cantidad, @costo_unitario, @subtotal)`);
+
+            await new sql.Request(transaction)
+                .input('id_sucursal', sql.Int, idSucursal)
+                .input('id_producto', sql.Int, item.productoId)
+                .input('cantidad', sql.Decimal(12, 3), item.cantidad)
+                .input('stock_anterior', sql.Decimal(12, 3), stockAnterior)
+                .input('stock_nuevo', sql.Decimal(12, 3), nuevoStock)
+                .input('referencia', sql.NVarChar(150), `Compra #${idCompra}`)
+                .query(`INSERT INTO Movimientos_Inventario (id_sucursal, id_producto, tipo_movimiento, cantidad, stock_anterior, stock_nuevo, referencia)
+                    VALUES (@id_sucursal, @id_producto, N'ENTRADA', @cantidad, @stock_anterior, @stock_nuevo, @referencia)`);
 
             actualizados.push({
                 productoId: item.productoId,
                 nombre: prodActual.nombre,
-                tipo: tipoNorm,
+                tipo: prodActual.tipo,
                 cantidadSumada: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                subtotal: item.subtotal,
                 stockAnterior,
                 nuevoStock,
                 unidad: prodActual.unidad
@@ -244,6 +286,7 @@ class ComprasyProveedores {
         };
     }
 
+    // Lista el historial de compras con información del proveedor en especifico
     async listarCompras() {
         const pool = await getPool();
         const result = await pool.request().query(`
@@ -256,15 +299,20 @@ class ComprasyProveedores {
                 c.total,
                 p.id_proveedor,
                 p.empresa AS proveedor_empresa,
-                p.nit AS proveedor_nit
+                p.nit AS proveedor_nit,
+                c.id_sucursal,
+                (SELECT d.id_producto, d.nombre_producto, d.unidad, d.cantidad, d.costo_unitario, d.subtotal
+                 FROM Detalle_Compra d WHERE d.id_compra = c.id_compra
+                 ORDER BY d.id_detalle_compra FOR JSON PATH) AS detalle_json
             FROM Compras c
             LEFT JOIN Proveedor_Compras pc ON pc.id_compra = c.id_compra
             LEFT JOIN Proveedores p ON p.id_proveedor = pc.id_proveedor
             ORDER BY c.id_compra DESC
         `);
-        return result.recordset;
+        return result.recordset.map(({ detalle_json, ...compra }) => ({ ...compra, detalle: JSON.parse(detalle_json || "[]") }));
     }
 
+    // Lista las cuentas por pagar (compras que estan en PENDIENTE)
     async listarCuentasPorPagar() {
         const pool = await getPool();
         const result = await pool.request().query(`
@@ -275,6 +323,7 @@ class ComprasyProveedores {
                 c.fecha_vencimiento,
                 c.estado_pago,
                 c.total AS monto_pendiente,
+                c.id_sucursal,
                 p.id_proveedor,
                 p.empresa AS proveedor_empresa,
                 p.telefono AS proveedor_telefono,
@@ -288,6 +337,7 @@ class ComprasyProveedores {
         return result.recordset;
     }
 
+    // Actualiza el estado de pago de una compra a PAGADA
     async marcarCompraPagada(idCompra) {
         const compraId = Number(idCompra);
         if (!Number.isInteger(compraId) || compraId <= 0) {
@@ -310,6 +360,8 @@ class ComprasyProveedores {
 
         return result.recordset[0];
     }
+
+    // CRUD de proveedores: crea, consulta, acutaliza y elimina proveedores
 
     async listarProveedores() {
         const pool = await getPool();
@@ -401,6 +453,7 @@ class ComprasyProveedores {
 
         const pool = await getPool();
 
+        // Verifica si el proveedor tiene compras asociadas para evitar error de llave foránea y conservar historial
         const comprasProv = await pool.request()
             .input('id_proveedor', sql.Int, provId)
             .query(`

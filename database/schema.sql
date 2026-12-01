@@ -1,4 +1,15 @@
 
+-- Opciones requeridas para indices filtrados.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+
+
 IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'LibertyTech')
 BEGIN
     CREATE DATABASE LibertyTech;
@@ -190,6 +201,7 @@ GO
 -- 9. COMPRAS
 CREATE TABLE Compras (
     id_compra INT IDENTITY(1,1) PRIMARY KEY,
+    id_sucursal INT NULL REFERENCES dbo.Sucursal(id_sucursal),
     numero_factura NVARCHAR(50) NOT NULL,
     fecha_compra DATE NOT NULL DEFAULT CAST(GETDATE() AS DATE),
     fecha_vencimiento DATE NOT NULL,
@@ -231,6 +243,19 @@ CREATE TABLE Productos (
         FOREIGN KEY (id_sucursal) REFERENCES Sucursal(id_sucursal),
     CONSTRAINT FK_Productos_Compras
         FOREIGN KEY (id_compra) REFERENCES Compras(id_compra)
+);
+GO
+
+-- Detalle histórico de facturas nuevas de compra.
+CREATE TABLE dbo.Detalle_Compra (
+    id_detalle_compra INT IDENTITY(1,1) PRIMARY KEY,
+    id_compra INT NOT NULL REFERENCES dbo.Compras(id_compra),
+    id_producto INT NOT NULL REFERENCES dbo.Productos(id_producto),
+    nombre_producto NVARCHAR(120) NOT NULL,
+    unidad NVARCHAR(15) NOT NULL,
+    cantidad DECIMAL(12,3) NOT NULL CHECK (cantidad > 0),
+    costo_unitario DECIMAL(10,4) NOT NULL CHECK (costo_unitario >= 0),
+    subtotal DECIMAL(10,2) NOT NULL CHECK (subtotal >= 0)
 );
 GO
 
