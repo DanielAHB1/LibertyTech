@@ -23,11 +23,16 @@ CREATE TABLE Empleado (
     id_sucursal INT NOT NULL,
     nombre NVARCHAR(100) NOT NULL,
     apellido NVARCHAR(100) NOT NULL,
-    cargo NVARCHAR(30) NOT NULL CHECK (cargo IN ('GERENTE', 'BARISTA', 'CAJERO')),
+    cargo NVARCHAR(30) NOT NULL
+        CHECK (cargo IN ('GERENTE', 'BARISTA', 'CAJERO')),
     dui NVARCHAR(10) NOT NULL UNIQUE,
-    salario_mensual DECIMAL(10, 2) NOT NULL CHECK (salario_mensual >= 0),
-    activo BIT NOT NULL DEFAULT 1,
-    CONSTRAINT FK_Empleado_Sucursal FOREIGN KEY (id_sucursal) REFERENCES Sucursal(id_sucursal)
+    salario_mensual DECIMAL(10, 2) NOT NULL
+        CHECK (salario_mensual >= 0),
+    activo BIT NOT NULL
+        CONSTRAINT DF_Empleado_activo DEFAULT (1),
+    CONSTRAINT FK_Empleado_Sucursal
+        FOREIGN KEY (id_sucursal)
+        REFERENCES Sucursal(id_sucursal)
 );
 GO
 
