@@ -1,15 +1,16 @@
 const express = require('express');
+const { verificarToken, permitirRoles, restringirSucursal } = require('../middlewares/auth');
 const router = express.Router();
 const {
-  listarcajas,
+  listarCajas,
   cajaActiva,
   abrirCaja,
   cerrarCaja,
 } = require('../controllers/CajaControllers');
 
-router.get('/', listarcajas);
+router.get('/', verificarToken, permitirRoles('GERENTE'), listarCajas);
 router.get('/activa/:id_sucursal', cajaActiva);
-router.post('/abrir', abrirCaja);
-router.put('/cerrar/:id_caja', cerrarCaja);
+router.post('/abrir', verificarToken, permitirRoles('GERENTE', 'CAJERO'), restringirSucursal, abrirCaja);
+router.put('/cerrar/:id_caja', verificarToken, permitirRoles('GERENTE', 'CAJERO'), cerrarCaja);
 
 module.exports = router;

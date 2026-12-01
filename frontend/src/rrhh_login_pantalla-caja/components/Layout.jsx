@@ -1,8 +1,20 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSesion } from "../context/SesionContext.jsx";
+import { puedeEntrar } from "../utils/permisos.js";
 
 const MENU = [
+  {
+    grupo: "Ventas", items: [
+      { a: "/pos", texto: "Punto de venta" },
+    ]
+  },
+  {
+    grupo: "Inventario y compras", items: [
+      { a: "/inventario", texto: "Inventario" },
+      { a: "/compras", texto: "Compras y proveedores" },
+    ]
+  },
   {
     grupo: "Caja", items: [
       { a: "/caja/apertura", texto: "Apertura de caja" },
@@ -21,6 +33,10 @@ export default function Layout() {
   const { usuario, salir } = useSesion();
   const navegar = useNavigate();
   const [abierto, setAbierto] = useState(false);
+  // Solo muestra las opciones que corresponden al rol del usuario
+  const menu = MENU
+    .map((g) => ({ ...g, items: g.items.filter((i) => puedeEntrar(usuario, i.a)) }))
+    .filter((g) => g.items.length > 0);
   const iniciales = (usuario?.nombre || "?").split(" ").map((p) => p[0]).slice(0, 2).join("");
 
   return (
@@ -34,7 +50,7 @@ export default function Layout() {
           </div>
         </div>
         <nav>
-          {MENU.map((g) => (
+          {menu.map((g) => (
             <div key={g.grupo} className="o7-nav__grupo">
               <span>{g.grupo}</span>
               {g.items.map((i) => (

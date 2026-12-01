@@ -1,62 +1,52 @@
-//para conexion al server sql
-const {getPool, sql} = require('../config/db');
+const { getPool, sql } = require('../config/db');
 
 class Inventariorecetas {
 
-    async descontarporventa(productosVendidos, externalTransaction = null) {
+    async descontarporventa(productosVendidos, externalTransaction = null, referenciaVenta = 'Venta POS') {
         const isExternalTx = Boolean(externalTransaction);
         const transaction = externalTransaction || new sql.Transaction(await getPool());
 
         try {
             if (!isExternalTx) {
-            await transaction.begin();
+                await transaction.begin();
             }
-            
-            //funcion para revisa los productos del pedido y cuenta el total que se requiere de cada producto
-            //luego verificara que este la cantidad disponible de lo que necesite cada producto
-            const descuentosProductos = new Map();
-            const descuentosReventa = []; //arreglo que guardara los productos de reventa y se descontaran del stock
 
+            const descuentosProductos = new Map();
+            const descuentosReventa = [];
             const resumenDescuentos = [];
-            //arreglo que guardara el total de los productos que se utilizaron para el pedido y de los que se realizo reventa.
-            //(quedan registrados cada uno de los items procesados en la misma venta)
 
             for (const producto of productosVendidos) {
-
                 const productoId = Number(producto.productoId);
-
                 const cantidadVendida = Number(producto.cantidad);
 
-                //verificara que el id del producto sea un numero entero y que la cantidad vendida sea mayor a cero
                 if (!Number.isInteger(productoId) || productoId <= 0 || Number.isNaN(cantidadVendida) || cantidadVendida <= 0) {
-
                     throw new Error(`Producto de venta invalido: productoId=${producto.productoId}, cantidad=${producto.cantidad}`);
-                    //mostrara el error si el id o la cantidad del item en el pedido no son validos
                 }
 
                 const reqProducto = new sql.Request(transaction);
                 reqProducto.input('productoId', sql.Int, productoId);
 
                 const prodResult = await reqProducto.query(`
-                    SELECT id_producto, nombre, tipo, unidad, costo_unitario, stock_actual, stock_minimo
+                    SELECT id_producto, id_sucursal, nombre, tipo, unidad, costo_unitario, stock_actual, stock_minimo, activo
                     FROM Productos
                     WHERE id_producto = @productoId
                 `);
 
-                //confirmara si no se encuentra ningun producto con ese id
                 if (prodResult.recordset.length === 0) {
-                    //mostrara error si el producto no existe en la tabla de productos
                     throw new Error(`El producto con Id ${productoId} no existe en Productos`);
                 }
 
                 const prodBD = prodResult.recordset[0];
+                if (!prodBD.activo) {
+                    throw new Error(`El producto "${prodBD.nombre}" está desactivado`);
+                }
+
                 const tipoProducto = String(prodBD.tipo || '').toUpperCase();
 
                 if (tipoProducto === 'ELABORADO') {
                     const reqReceta = new sql.Request(transaction);
                     reqReceta.input('idProductoElaborado', sql.Int, prodBD.id_producto);
 
-                    //une la tabla de recetas con la de productos
                     const recetaResult = await reqReceta.query(`
                         SELECT r.id_insumo, r.cantidad_requerida, i.nombre AS insumo_nombre, i.unidad
                         FROM Recetas r
@@ -64,36 +54,26 @@ class Inventariorecetas {
                         WHERE r.id_producto_elaborado = @idProductoElaborado
                     `);
 
-                    //verifica que el producto elaborado tenga al menos un ingrediente en su receta
                     if (recetaResult.recordset.length === 0) {
-
                         throw new Error(`El producto elaborado "${prodBD.nombre}" no tiene una receta registrada`);
-                        //muestra error si el producto no tiene receta, debe de tener receta para poder descontar productos del stock
                     }
 
-                    const ingredientesAplicados = []; //guardara el total de los ingredientes aplicados en el producto elaborado
+                    const ingredientesAplicados = [];
 
-                    //recorre cada ingrediente de la receta del producto
                     for (const ing of recetaResult.recordset) {
-
-                        //calcula la cantidad total segun las unidades que se vendieron
                         const totalCantvendida = Number(ing.cantidad_requerida) * cantidadVendida;
                         const acumuladoActual = descuentosProductos.get(ing.id_insumo) || 0;
 
-                        //suma lo acumulado en la funcion map que acumula varios productos que utilizan el mismo insumo
                         descuentosProductos.set(ing.id_insumo, acumuladoActual + totalCantvendida);
 
-                        //agrega ingredientes al arreglo de ingredientes aplicados:
                         ingredientesAplicados.push({
                             insumoId: ing.id_insumo,
                             insumo: ing.insumo_nombre,
                             descontado: totalCantvendida,
                             unidad: ing.unidad
                         });
-
                     }
 
-                    //agrega el resumen del producto elaborado al arreglo
                     resumenDescuentos.push({
                         productoId: prodBD.id_producto,
                         producto: prodBD.nombre,
@@ -103,8 +83,6 @@ class Inventariorecetas {
                     });
 
                 } else if (tipoProducto === 'REVENTA') {
-
-                    //si es reventa, lo guardara para descontarlo directamente de su propio stock
                     descuentosReventa.push({
                         productoId: prodBD.id_producto,
                         nombre: prodBD.nombre,
@@ -113,7 +91,6 @@ class Inventariorecetas {
                     });
 
                     resumenDescuentos.push({
-                        //agregara el producto de reventa al resumen general de la venta
                         productoId: prodBD.id_producto,
                         producto: prodBD.nombre,
                         tipo: 'REVENTA',
@@ -122,27 +99,24 @@ class Inventariorecetas {
                     });
 
                 } else {
-
                     throw new Error(`Tipo de producto no valido ("${prodBD.tipo}") en "${prodBD.nombre}"`);
-                    //mostrara un error si no es del tipo elaborado o no es de reventa
                 }
             }
 
             for (const [insumoId, cantidadADescontar] of descuentosProductos.entries()) {
-
                 const reqLeerInsumo = new sql.Request(transaction);
                 reqLeerInsumo.input('insumoId', sql.Int, insumoId);
 
                 const insumoActuales = await reqLeerInsumo.query(`
-                    SELECT id_producto, nombre, stock_actual, stock_minimo, unidad
+                    SELECT id_producto, id_sucursal, nombre, stock_actual, stock_minimo, unidad
                     FROM Productos WITH (UPDLOCK, ROWLOCK)
                     WHERE id_producto = @insumoId
                 `);
 
                 const insumo = insumoActuales.recordset[0];
-                const nuevoStock = Number(insumo.stock_actual) - cantidadADescontar;
+                const stockAnterior = Number(insumo.stock_actual);
+                const nuevoStock = Number((stockAnterior - cantidadADescontar).toFixed(3));
 
-                //Si el nuevo stock queda "negativo", no alcanza la cantidad disponible para realizar el pedido
                 if (nuevoStock < 0) {
                     throw new Error(`Stock insuficiente para el pedido "${insumo.nombre}". Disponible: ${insumo.stock_actual} ${insumo.unidad}, requerido: ${cantidadADescontar} ${insumo.unidad}`);
                 }
@@ -156,24 +130,34 @@ class Inventariorecetas {
                     SET stock_actual = @nuevoStock
                     WHERE id_producto = @insumoId
                 `);
+
+                await new sql.Request(transaction)
+                    .input('id_sucursal', sql.Int, insumo.id_sucursal)
+                    .input('id_producto', sql.Int, insumoId)
+                    .input('cantidad', sql.Decimal(12, 3), Number((-cantidadADescontar).toFixed(3)))
+                    .input('stock_anterior', sql.Decimal(12, 3), stockAnterior)
+                    .input('stock_nuevo', sql.Decimal(12, 3), nuevoStock)
+                    .input('referencia', sql.NVarChar(150), referenciaVenta)
+                    .query(`
+                        INSERT INTO Movimientos_Inventario (id_sucursal, id_producto, tipo_movimiento, cantidad, stock_anterior, stock_nuevo, referencia)
+                        VALUES (@id_sucursal, @id_producto, N'VENTA', @cantidad, @stock_anterior, @stock_nuevo, @referencia)
+                    `);
             }
 
             for (const rev of descuentosReventa) {
-                //crea una request dentro de la transaccion para consultar el producto de reventa
                 const reqLeerRev = new sql.Request(transaction);
                 reqLeerRev.input('productoId', sql.Int, rev.productoId);
 
                 const revActualres = await reqLeerRev.query(`
-                    SELECT id_producto, nombre, stock_actual, stock_minimo, unidad
+                    SELECT id_producto, id_sucursal, nombre, stock_actual, stock_minimo, unidad
                     FROM Productos WITH (UPDLOCK, ROWLOCK)
                     WHERE id_producto = @productoId
                 `);
 
-                //tomara el registro actual del producto de reventa:
                 const prodRev = revActualres.recordset[0];
-                const nuevoStock = Number(prodRev.stock_actual) - rev.cantidadVendida;
+                const stockAnterior = Number(prodRev.stock_actual);
+                const nuevoStock = Number((stockAnterior - rev.cantidadVendida).toFixed(3));
 
-                //si el nuevo stock es menor que cero, mostrara error por falta de stock disponible:
                 if (nuevoStock < 0) {
                     throw new Error(`Stock insuficiente para el producto de reventa: "${prodRev.nombre}" Disponible: ${prodRev.stock_actual}, requerido: ${rev.cantidadVendida}`);
                 }
@@ -187,16 +171,26 @@ class Inventariorecetas {
                     SET stock_actual = @nuevoStock
                     WHERE id_producto = @productoId
                 `);
+
+                await new sql.Request(transaction)
+                    .input('id_sucursal', sql.Int, prodRev.id_sucursal)
+                    .input('id_producto', sql.Int, rev.productoId)
+                    .input('cantidad', sql.Decimal(12, 3), Number((-rev.cantidadVendida).toFixed(3)))
+                    .input('stock_anterior', sql.Decimal(12, 3), stockAnterior)
+                    .input('stock_nuevo', sql.Decimal(12, 3), nuevoStock)
+                    .input('referencia', sql.NVarChar(150), referenciaVenta)
+                    .query(`
+                        INSERT INTO Movimientos_Inventario (id_sucursal, id_producto, tipo_movimiento, cantidad, stock_anterior, stock_nuevo, referencia)
+                        VALUES (@id_sucursal, @id_producto, N'VENTA', @cantidad, @stock_anterior, @stock_nuevo, @referencia)
+                    `);
             }
 
-            //consulta que productos quedaron con bajo stock minimo
             const alertas = await this.obtenerAlertasStockMinimo(transaction);
-            
+
             if (!isExternalTx) {
-            await transaction.commit();
+                await transaction.commit();
             }
 
-            //muestra mensaje de inventario actualizado, resumen de descuentos de los productos y alerta de stock minimo
             return {
                 mensaje: 'Inventario actualizado correctamente',
                 resumenDescuentos,
@@ -204,44 +198,53 @@ class Inventariorecetas {
             };
 
         } catch (error) {
-            //si la transaccion no fue abortada todavia, revertira todos los cambios hechos
             if (!isExternalTx && transaction._aborted === false) {
                 await transaction.rollback();
             }
-
             throw error;
         }
     }
 
-    async obtenerEstadoInventario(executor = null) {
+    async obtenerEstadoInventario(executor = null, idSucursal = null) {
         const pool = executor ? null : await getPool();
-        const reqInsumos = executor ? new sql.Request(executor) : new sql.Request(pool);
+        const filtroSucursal = idSucursal ? 'AND id_sucursal = @idSucursal' : '';
 
-        //consulta los insumos y marca si estan en alerta de stock minimo
+        const reqInsumos = executor ? new sql.Request(executor) : new sql.Request(pool);
+        if (idSucursal) reqInsumos.input('idSucursal', sql.Int, idSucursal);
+
         const insumoRes = await reqInsumos.query(`
             SELECT
                 id_producto,
+                id_sucursal,
                 nombre,
+                costo_unitario,
                 stock_actual,
                 stock_minimo,
                 unidad,
+                activo,
                 CASE WHEN stock_actual <= stock_minimo THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS alerta_stock_minimo
             FROM Productos
-            WHERE tipo = N'INSUMO'
+            WHERE tipo = N'INSUMO' AND activo = 1 ${filtroSucursal}
             ORDER BY nombre ASC
         `);
 
         const reqReventa = executor ? new sql.Request(executor) : new sql.Request(pool);
+        if (idSucursal) reqReventa.input('idSucursal', sql.Int, idSucursal);
+
         const reventaRes = await reqReventa.query(`
             SELECT
                 id_producto,
+                id_sucursal,
                 nombre,
+                precio,
+                costo_unitario,
                 stock_actual,
                 stock_minimo,
                 unidad,
+                activo,
                 CASE WHEN stock_actual <= stock_minimo THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS alerta_stock_minimo
             FROM Productos
-            WHERE tipo = N'REVENTA'
+            WHERE tipo = N'REVENTA' AND activo = 1 ${filtroSucursal}
             ORDER BY nombre ASC
         `);
 
@@ -251,87 +254,186 @@ class Inventariorecetas {
         };
     }
 
-    async obtenerAlertasStockMinimo(executor = null) {
+    async obtenerAlertasStockMinimo(executor = null, idSucursal = null) {
         const pool = executor ? null : await getPool();
+        const filtroSucursal = idSucursal ? 'AND id_sucursal = @idSucursal' : '';
+
         const reqInsumosAlerta = executor ? new sql.Request(executor) : new sql.Request(pool);
+        if (idSucursal) reqInsumosAlerta.input('idSucursal', sql.Int, idSucursal);
+
         const insumoAlerta = await reqInsumosAlerta.query(`
             SELECT
                 id_producto,
+                id_sucursal,
                 nombre,
                 N'INSUMO' AS categoria,
                 stock_actual,
                 stock_minimo,
                 unidad
             FROM Productos
-            WHERE tipo = N'INSUMO' AND stock_actual <= stock_minimo
+            WHERE tipo = N'INSUMO' AND activo = 1 AND stock_actual <= stock_minimo ${filtroSucursal}
         `);
 
-        const reqReventaAlerta = executor ? new sql.Request(executor) : new sql.Request(pool); //funcion que genera la alertas segun el stock
+        const reqReventaAlerta = executor ? new sql.Request(executor) : new sql.Request(pool);
+        if (idSucursal) reqReventaAlerta.input('idSucursal', sql.Int, idSucursal);
+
         const revenaAlerta = await reqReventaAlerta.query(`
             SELECT
                 id_producto,
+                id_sucursal,
                 nombre,
                 N'REVENTA' AS categoria,
                 stock_actual,
                 stock_minimo,
                 ISNULL(unidad, N'unidad') AS unidad
             FROM Productos
-            WHERE tipo = N'REVENTA' AND stock_actual <= stock_minimo
+            WHERE tipo = N'REVENTA' AND activo = 1 AND stock_actual <= stock_minimo ${filtroSucursal}
         `);
 
         return [...insumoAlerta.recordset, ...revenaAlerta.recordset];
     }
 
-    //funcion que registra los insumos nuevos
-    async crearInsumo(datos){
-        const {id_sucursal, nombre, unidad, costo_unitario, stock_actual, stock_minimo} = datos;
+    async obtenerMovimientosInventario(idSucursal = null) {
         const pool = await getPool();
+        const request = pool.request();
+        const filtroSucursal = idSucursal ? 'WHERE m.id_sucursal = @idSucursal' : '';
 
-        const result = await pool.request()
-        .input('id_sucursal', sql.Int, id_sucursal || 1)
-        .input('nombre', sql.NVarChar(150), nombre)
-        .input('unidad', sql.NVarChar(50), unidad)
-        .input('costo_unitario', sql.Decimal(12, 2), costo_unitario || 0)
-        .input('stock_actual', sql.Decimal(12, 3), stock_actual || 0)
-        .input('stock_minimo', sql.Decimal(12, 3), stock_minimo || 0)
-        .query(`
-            INSERT INTO Productos (id_sucursal, nombre, tipo, precio, unidad, costo_unitario, stock_actual, stock_minimo)
-            OUTPUT INSERTED.*
-            VALUES (@id_sucursal, @nombre, 'INSUMO', 0.00, @unidad, @costo_unitario, @stock_actual, @stock_minimo)`);
-            return result.recordset[0];
+        if (idSucursal) {
+            request.input('idSucursal', sql.Int, idSucursal);
+        }
+
+        const result = await request.query(`
+            SELECT TOP 100
+                m.id_movimiento,
+                m.id_sucursal,
+                m.id_producto,
+                p.nombre AS producto_nombre,
+                p.tipo AS producto_tipo,
+                p.unidad,
+                m.tipo_movimiento,
+                m.cantidad,
+                m.stock_anterior,
+                m.stock_nuevo,
+                m.referencia,
+                m.fecha
+            FROM Movimientos_Inventario m
+            INNER JOIN Productos p ON p.id_producto = m.id_producto
+            ${filtroSucursal}
+            ORDER BY m.fecha DESC, m.id_movimiento DESC
+        `);
+
+        return result.recordset;
     }
 
-    //funcion para listar los productos elaborados del menu:
-    async obtenerProductosElaborados(){
+    async crearInsumo(datos) {
+        const { id_sucursal, nombre, unidad, costo_unitario, stock_actual, stock_minimo } = datos;
         const pool = await getPool();
-        const result = await pool.request().query(`
-            SELECT id_producto, id_sucursal, nombre, precio, costo_unitario
+        const sucursalId = Number(id_sucursal || 1);
+        const stockInicial = Number(stock_actual || 0);
+
+        const result = await pool.request()
+            .input('id_sucursal', sql.Int, sucursalId)
+            .input('nombre', sql.NVarChar(120), String(nombre).trim())
+            .input('unidad', sql.NVarChar(15), unidad)
+            .input('costo_unitario', sql.Decimal(10, 4), Number(costo_unitario || 0))
+            .input('stock_actual', sql.Decimal(12, 3), stockInicial)
+            .input('stock_minimo', sql.Decimal(12, 3), Number(stock_minimo || 0))
+            .query(`
+                INSERT INTO Productos (id_sucursal, nombre, tipo, precio, unidad, costo_unitario, stock_actual, stock_minimo, activo)
+                OUTPUT INSERTED.*
+                VALUES (@id_sucursal, @nombre, 'INSUMO', 0.00, @unidad, @costo_unitario, @stock_actual, @stock_minimo, 1)
+            `);
+
+        const creado = result.recordset[0];
+
+        if (stockInicial > 0) {
+            await pool.request()
+                .input('id_sucursal', sql.Int, sucursalId)
+                .input('id_producto', sql.Int, creado.id_producto)
+                .input('cantidad', sql.Decimal(12, 3), stockInicial)
+                .input('stock_nuevo', sql.Decimal(12, 3), stockInicial)
+                .query(`
+                    INSERT INTO Movimientos_Inventario (id_sucursal, id_producto, tipo_movimiento, cantidad, stock_anterior, stock_nuevo, referencia)
+                    VALUES (@id_sucursal, @id_producto, N'ENTRADA', @cantidad, 0.000, @stock_nuevo, N'Registro inicial de insumo')
+                `);
+        }
+
+        return creado;
+    }
+
+    async obtenerProductosElaborados(idSucursal = null) {
+        const pool = await getPool();
+        const request = pool.request();
+        const filtroSucursal = idSucursal ? 'AND id_sucursal = @idSucursal' : '';
+
+        if (idSucursal) {
+            request.input('idSucursal', sql.Int, idSucursal);
+        }
+
+        const result = await request.query(`
+            SELECT id_producto, id_sucursal, nombre, precio, costo_unitario, activo
             FROM Productos
-            WHERE tipo = 'ELABORADO'
-            ORDER BY id_producto ASC`);
+            WHERE tipo = 'ELABORADO' AND activo = 1 ${filtroSucursal}
+            ORDER BY id_producto ASC
+        `);
 
-            return result.recordset;
+        return result.recordset;
     }
 
-    //para consultar los ingredientes de una receta por id de los productos elaborados:
-
-    async obtenerReceta(idProducto){
+    async obtenerReceta(idProducto) {
         const pool = await getPool();
         const result = await pool.request()
-        .input('id_producto', sql.Int, idProducto)
-        .query(`SELECT r.id_receta, r.id_producto_elaborado, r.id_insumo, r.cantidad_requerida, p.nombre, p.unidad
-            FROM Recetas r
-            INNER JOIN Productos p ON r.id_insumo = p.id_producto
-            WHERE r.id_producto_elaborado = @id_producto`);
+            .input('id_producto', sql.Int, idProducto)
+            .query(`
+                SELECT r.id_receta, r.id_producto_elaborado, r.id_insumo, r.cantidad_requerida, p.nombre, p.unidad, p.id_sucursal, p.activo
+                FROM Recetas r
+                INNER JOIN Productos p ON r.id_insumo = p.id_producto
+                WHERE r.id_producto_elaborado = @id_producto
+            `);
 
-            return result.recordset;
+        return result.recordset;
     }
 
-    //asociar o actualizar un insumo dentro de una receta:
-
-    async guardarInsumoreceta(datos){
+    async guardarInsumoreceta(datos) {
         const { id_producto_elaborado, id_insumo, cantidad_requerida } = datos;
         const pool = await getPool();
+
+        const validacion = await pool.request()
+            .input('id_producto_elaborado', sql.Int, id_producto_elaborado)
+            .input('id_insumo', sql.Int, id_insumo)
+            .query(`
+                SELECT id_producto, id_sucursal, tipo, nombre, activo
+                FROM Productos
+                WHERE id_producto IN (@id_producto_elaborado, @id_insumo)
+            `);
+
+        const elaborado = validacion.recordset.find(
+            (p) => Number(p.id_producto) === Number(id_producto_elaborado)
+        );
+        const insumo = validacion.recordset.find(
+            (p) => Number(p.id_producto) === Number(id_insumo)
+        );
+
+        if (!elaborado) {
+            throw new Error(`El producto elaborado con ID ${id_producto_elaborado} no existe.`);
+        }
+        if (!insumo) {
+            throw new Error(`El insumo con ID ${id_insumo} no existe.`);
+        }
+        if (!elaborado.activo || !insumo.activo) {
+            throw new Error('No se pueden asociar productos o insumos desactivados en una receta.');
+        }
+        if (String(elaborado.tipo).toUpperCase() !== 'ELABORADO') {
+            throw new Error(`El producto "${elaborado.nombre}" debe ser de tipo ELABORADO.`);
+        }
+        if (String(insumo.tipo).toUpperCase() !== 'INSUMO') {
+            throw new Error(`El artículo "${insumo.nombre}" debe ser de tipo INSUMO.`);
+        }
+        if (Number(elaborado.id_sucursal) !== Number(insumo.id_sucursal)) {
+            throw new Error(
+                `El insumo "${insumo.nombre}" (Sucursal ${insumo.id_sucursal}) y el producto "${elaborado.nombre}" (Sucursal ${elaborado.id_sucursal}) deben pertenecer a la misma sucursal.`
+            );
+        }
 
         await pool.request()
             .input('id_producto_elaborado', sql.Int, id_producto_elaborado)
@@ -351,21 +453,16 @@ class Inventariorecetas {
             `);
 
         return { ok: true };
-        
-        }
-        
-        //para eliminar un ingrediente de una receta:
-        async eliminarInsumoReceta(idReceta) {
+    }
+
+    async eliminarInsumoReceta(idReceta) {
         const pool = await getPool();
         await pool.request()
             .input('id_receta', sql.Int, idReceta)
             .query('DELETE FROM Recetas WHERE id_receta = @id_receta');
 
         return { ok: true };
-
-        }
-
     }
+}
 
-
-module.exports = new Inventariorecetas(); //instancia de inventario para usarla en otros archivos
+module.exports = new Inventariorecetas();
