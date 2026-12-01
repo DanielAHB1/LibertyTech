@@ -17,6 +17,10 @@ import {
   ButtonGroup,
   InputGroup,
   InputGroupText,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
 } from 'reactstrap';
 import { inventarioService } from '../services/inventarioService';
 
@@ -25,27 +29,38 @@ const InventarioPage = () => {
   const [insumos, setInsumos] = useState([]);
   const [productosReventa, setProductosReventa] = useState([]);
   const [elaborados, setElaborados] = useState([]);
+  const [catalogoCompleto, setCatalogoCompleto] = useState([]);
+  const [movimientos, setMovimientos] = useState([]);
   const [alertasBackend, setAlertasBackend] = useState([]);
 
   // Estados de interfaz y filtros
   const [sucursalActiva, setSucursalActiva] = useState(1);
+  const [seccionTabla, setSeccionTabla] = useState('BODEGA'); // BODEGA | CATALOGO | KARDEX
   const [filtroTabla, setFiltroTabla] = useState('TODOS');
+  const [filtroEstadoCatalogo, setFiltroEstadoCatalogo] = useState('ACTIVOS'); // ACTIVOS | INACTIVOS | TODOS
   const [busqueda, setBusqueda] = useState('');
   const [cargando, setCargando] = useState(true);
   const [cargandoReceta, setCargandoReceta] = useState(false);
-  const [guardandoInsumo, setGuardandoInsumo] = useState(false);
+  const [guardandoArticulo, setGuardandoArticulo] = useState(false);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   const [guardandoReceta, setGuardandoReceta] = useState(false);
   const [mensajeError, setMensajeError] = useState('');
   const [mensajeExito, setMensajeExito] = useState('');
 
-  // Formulario de nuevo insumo
-  const [nuevoInsumo, setNuevoInsumo] = useState({
+  // Formulario de creación (Insumo, Elaborado o Reventa)
+  const [nuevoArticulo, setNuevoArticulo] = useState({
+    tipo: 'INSUMO',
     nombre: '',
     unidad: 'g',
+    precio: '',
     costo_unitario: '',
     stock_actual: '',
     stock_minimo: '',
   });
+
+  // Modal de edición de producto/insumo
+  const [modalEditarAbierto, setModalEditarAbierto] = useState(false);
+  const [articuloEditando, setArticuloEditando] = useState(null);
 
   // Gestor de recetas
   const [productoSeleccionado, setProductoSeleccionado] = useState('');
@@ -63,13 +78,17 @@ const InventarioPage = () => {
       inventarioService.obtenerEstado(sucursalActiva),
       inventarioService.obtenerProductosElaborados(sucursalActiva),
       inventarioService.obtenerAlertas(sucursalActiva),
+      inventarioService.obtenerCatalogoCompleto(sucursalActiva),
+      inventarioService.obtenerMovimientos(sucursalActiva),
     ])
-      .then(([estadoData, listaElaborados, alertasData]) => {
+      .then(([estadoData, listaElaborados, alertasData, catalogoData, movimientosData]) => {
         if (!activo) return;
         setInsumos(estadoData.insumos);
         setProductosReventa(estadoData.productosReventa);
         setElaborados(listaElaborados);
         setAlertasBackend(alertasData);
+        setCatalogoCompleto(catalogoData);
+        setMovimientos(movimientosData);
       })
       .catch((error) => {
         if (!activo) return;
@@ -85,7 +104,7 @@ const InventarioPage = () => {
     };
   }, [sucursalActiva]);
 
-  // Respaldo de aislamiento por sucursal activa
+  // Aislamiento por sucursal activa
   const insumosSucursal = useMemo(
     () =>
       insumos.filter(
@@ -131,7 +150,7 @@ const InventarioPage = () => {
     return criticos;
   }, [insumosSucursal, reventaSucursal, alertasBackend, sucursalActiva]);
 
-  // Cambiar de sucursal limpiando la selección previa de receta y activando carga
+  // Cambiar de sucursal limpiando la selección previa de receta
   const handleCambiarSucursal = (nuevaSucursal) => {
     if (nuevaSucursal === sucursalActiva) return;
     setCargando(true);
@@ -142,21 +161,26 @@ const InventarioPage = () => {
     setIngredienteForm({ id_insumo: '', cantidad_requerida: '' });
   };
 
-  // Recarga manual desde el botón o después de guardar un insumo
+  // Recarga manual o después de mutaciones
   const cargarTodoElInventario = async () => {
     setCargando(true);
     setMensajeError('');
     try {
-      const [estadoData, listaElaborados, alertasData] = await Promise.all([
-        inventarioService.obtenerEstado(sucursalActiva),
-        inventarioService.obtenerProductosElaborados(sucursalActiva),
-        inventarioService.obtenerAlertas(sucursalActiva),
-      ]);
+      const [estadoData, listaElaborados, alertasData, catalogoData, movimientosData] =
+        await Promise.all([
+          inventarioService.obtenerEstado(sucursalActiva),
+          inventarioService.obtenerProductosElaborados(sucursalActiva),
+          inventarioService.obtenerAlertas(sucursalActiva),
+          inventarioService.obtenerCatalogoCompleto(sucursalActiva),
+          inventarioService.obtenerMovimientos(sucursalActiva),
+        ]);
 
       setInsumos(estadoData.insumos);
       setProductosReventa(estadoData.productosReventa);
       setElaborados(listaElaborados);
       setAlertasBackend(alertasData);
+      setCatalogoCompleto(catalogoData);
+      setMovimientos(movimientosData);
     } catch (error) {
       setMensajeError(error.message);
     } finally {
@@ -184,36 +208,41 @@ const InventarioPage = () => {
     }
   };
 
-  // Registrar nuevo insumo base (preservando 4 decimales en costo_unitario)
-  const handleCrearInsumo = async (e) => {
+  // Crear producto o insumo
+  const handleCrearArticulo = async (e) => {
     e.preventDefault();
     setMensajeError('');
     setMensajeExito('');
 
-    if (!nuevoInsumo.nombre.trim()) {
-      setMensajeError('Escribe el nombre del insumo.');
+    if (!nuevoArticulo.nombre.trim()) {
+      setMensajeError('Escribe el nombre del producto o insumo.');
       return;
     }
 
-    setGuardandoInsumo(true);
+    setGuardandoArticulo(true);
     try {
-      const costoCuatroDecimales = Number(Number(nuevoInsumo.costo_unitario || 0).toFixed(4));
+      const esInsumo = nuevoArticulo.tipo === 'INSUMO';
+      const esElaborado = nuevoArticulo.tipo === 'ELABORADO';
 
       const payload = {
         id_sucursal: Number(sucursalActiva),
-        nombre: nuevoInsumo.nombre.trim(),
-        unidad: nuevoInsumo.unidad,
-        costo_unitario: costoCuatroDecimales,
-        stock_actual: Number(nuevoInsumo.stock_actual || 0),
-        stock_minimo: Number(nuevoInsumo.stock_minimo || 0),
+        tipo: nuevoArticulo.tipo,
+        nombre: nuevoArticulo.nombre.trim(),
+        unidad: esElaborado ? 'unidad' : nuevoArticulo.unidad,
+        precio: esInsumo ? 0 : Number(nuevoArticulo.precio || 0),
+        costo_unitario: Number(Number(nuevoArticulo.costo_unitario || 0).toFixed(4)),
+        stock_actual: esElaborado ? 0 : Number(nuevoArticulo.stock_actual || 0),
+        stock_minimo: esElaborado ? 0 : Number(nuevoArticulo.stock_minimo || 0),
       };
 
-      await inventarioService.crearInsumo(payload);
-      setMensajeExito(`Insumo "${payload.nombre}" guardado en bodega.`);
+      await inventarioService.crearProducto(payload);
+      setMensajeExito(`${payload.tipo} "${payload.nombre}" registrado en Sucursal 0${sucursalActiva}.`);
 
-      setNuevoInsumo({
+      setNuevoArticulo({
+        tipo: nuevoArticulo.tipo,
         nombre: '',
-        unidad: 'g',
+        unidad: nuevoArticulo.tipo === 'INSUMO' ? 'g' : 'unidad',
+        precio: '',
         costo_unitario: '',
         stock_actual: '',
         stock_minimo: '',
@@ -223,11 +252,80 @@ const InventarioPage = () => {
     } catch (error) {
       setMensajeError(error.message);
     } finally {
-      setGuardandoInsumo(false);
+      setGuardandoArticulo(false);
     }
   };
 
-  // Vincular o actualizar ingrediente en la receta (validando misma sucursal)
+  // Abrir modal de edición
+  const abrirModalEditar = (item) => {
+    setArticuloEditando({
+      id_producto: item.id_producto,
+      tipo: item.tipo,
+      nombre: item.nombre,
+      unidad: item.unidad || 'unidad',
+      precio: Number(item.precio || 0),
+      costo_unitario: Number(item.costo_unitario || 0),
+      stock_actual: Number(item.stock_actual || 0),
+      stock_minimo: Number(item.stock_minimo || 0),
+    });
+    setModalEditarAbierto(true);
+  };
+
+  // Guardar cambios de edición
+  const handleGuardarEdicion = async (e) => {
+    e.preventDefault();
+    if (!articuloEditando) return;
+    setMensajeError('');
+    setMensajeExito('');
+    setGuardandoEdicion(true);
+
+    try {
+      const esInsumo = articuloEditando.tipo === 'INSUMO';
+      const esElaborado = articuloEditando.tipo === 'ELABORADO';
+
+      await inventarioService.actualizarProducto(articuloEditando.id_producto, {
+        nombre: articuloEditando.nombre.trim(),
+        tipo: articuloEditando.tipo,
+        unidad: esElaborado ? 'unidad' : articuloEditando.unidad,
+        precio: esInsumo ? 0 : Number(articuloEditando.precio || 0),
+        costo_unitario: Number(Number(articuloEditando.costo_unitario || 0).toFixed(4)),
+        stock_actual: esElaborado ? 0 : Number(articuloEditando.stock_actual || 0),
+        stock_minimo: esElaborado ? 0 : Number(articuloEditando.stock_minimo || 0),
+      });
+
+      setModalEditarAbierto(false);
+      setArticuloEditando(null);
+      setMensajeExito('Artículo actualizado correctamente.');
+      await cargarTodoElInventario();
+    } catch (error) {
+      setMensajeError(error.message);
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  };
+
+  // Activar o desactivar producto/insumo
+  const handleToggleEstado = async (item) => {
+    setMensajeError('');
+    setMensajeExito('');
+    const nuevoEstado = !item.activo;
+
+    try {
+      await inventarioService.cambiarEstadoProducto(item.id_producto, nuevoEstado);
+      setMensajeExito(
+        `"${item.nombre}" fue ${nuevoEstado ? 'reactivado' : 'desactivado'} correctamente.`
+      );
+      if (!nuevoEstado && Number(productoSeleccionado) === Number(item.id_producto)) {
+        setProductoSeleccionado('');
+        setRecetaActual([]);
+      }
+      await cargarTodoElInventario();
+    } catch (error) {
+      setMensajeError(error.message);
+    }
+  };
+
+  // Vincular o actualizar ingrediente en la receta
   const handleGuardarIngrediente = async (e) => {
     e.preventDefault();
     setMensajeError('');
@@ -253,13 +351,11 @@ const InventarioPage = () => {
 
     setGuardandoReceta(true);
     try {
-      const payload = {
+      await inventarioService.guardarInsumoReceta({
         id_producto_elaborado: Number(productoSeleccionado),
         id_insumo: Number(ingredienteForm.id_insumo),
         cantidad_requerida: Number(ingredienteForm.cantidad_requerida),
-      };
-
-      await inventarioService.guardarInsumoReceta(payload);
+      });
       setMensajeExito('Receta actualizada correctamente.');
       setIngredienteForm({ id_insumo: '', cantidad_requerida: '' });
 
@@ -289,6 +385,7 @@ const InventarioPage = () => {
     (p) => Number(p.id_producto) === Number(productoSeleccionado)
   );
 
+  // Filtrado tabla Bodega
   let listaTablaBodega = [
     ...insumosSucursal.map((i) => ({ ...i, tipo: 'INSUMO' })),
     ...reventaSucursal.map((r) => ({ ...r, tipo: 'REVENTA' })),
@@ -297,13 +394,39 @@ const InventarioPage = () => {
   if (filtroTabla !== 'TODOS') {
     listaTablaBodega = listaTablaBodega.filter((item) => item.tipo === filtroTabla);
   }
-
   if (busqueda.trim() !== '') {
     const termino = busqueda.toLowerCase();
     listaTablaBodega = listaTablaBodega.filter((item) =>
       item.nombre.toLowerCase().includes(termino)
     );
   }
+
+  // Filtrado tabla Catálogo completo
+  let listaCatalogoFiltrada = [...catalogoCompleto];
+  if (filtroEstadoCatalogo === 'ACTIVOS') {
+    listaCatalogoFiltrada = listaCatalogoFiltrada.filter((item) => Boolean(item.activo));
+  } else if (filtroEstadoCatalogo === 'INACTIVOS') {
+    listaCatalogoFiltrada = listaCatalogoFiltrada.filter((item) => !item.activo);
+  }
+  if (filtroTabla !== 'TODOS') {
+    listaCatalogoFiltrada = listaCatalogoFiltrada.filter((item) => item.tipo === filtroTabla);
+  }
+  if (busqueda.trim() !== '') {
+    const termino = busqueda.toLowerCase();
+    listaCatalogoFiltrada = listaCatalogoFiltrada.filter((item) =>
+      item.nombre.toLowerCase().includes(termino)
+    );
+  }
+
+  // Filtrado historial movimientos
+  const movimientosFiltrados =
+    busqueda.trim() === ''
+      ? movimientos
+      : movimientos.filter(
+          (m) =>
+            m.producto_nombre?.toLowerCase().includes(busqueda.toLowerCase()) ||
+            m.referencia?.toLowerCase().includes(busqueda.toLowerCase())
+        );
 
   const nombreSucursalTexto =
     sucursalActiva === 1
@@ -327,7 +450,6 @@ const InventarioPage = () => {
         {/* ENCABEZADO CON PALETA CAFÉ DE OTOÑO */}
         <Container className="pt-4 pb-3">
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-4">
-            {/* Izquierda: Sello circular + título e información */}
             <div className="d-flex flex-wrap align-items-center gap-4">
               <div className="kafe-stamp">
                 <span style={{ fontSize: '1.5rem', lineHeight: 1 }}>☕</span>
@@ -373,14 +495,13 @@ const InventarioPage = () => {
                   <div className="d-flex align-items-center gap-2">
                     <span className="kafe-icon-badge">📋</span>
                     <span className="kafe-pill-banner">
-                      Control de bodega, insumos y menú elaborado
+                      Control de bodega, catálogo de productos, recetas y Kardex
                     </span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Derecha: Círculo "SUCURSAL 01" + selector y botón actualizar */}
             <div
               className="d-flex align-items-center gap-3 bg-white p-3 rounded-4 border"
               style={{ borderColor: '#dccab3' }}
@@ -495,25 +616,14 @@ const InventarioPage = () => {
                         {alerta.stock_actual} / {alerta.stock_minimo} {alerta.unidad}
                       </span>
                     </span>
-                    {alerta.tipo === 'INSUMO' && (
-                      <Button
-                        size="sm"
-                        className="btn-kafe-primary py-0 px-2"
-                        style={{ fontSize: '0.72rem' }}
-                        onClick={() => {
-                          setNuevoInsumo((prev) => ({
-                            ...prev,
-                            nombre: alerta.nombre,
-                            unidad: alerta.unidad || 'g',
-                          }));
-                          document
-                            .getElementById('form-nuevo-insumo')
-                            ?.scrollIntoView({ behavior: 'smooth' });
-                        }}
-                      >
-                        + Registrar lote
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      className="btn-kafe-primary py-0 px-2"
+                      style={{ fontSize: '0.72rem' }}
+                      onClick={() => abrirModalEditar(alerta)}
+                    >
+                      Ajustar stock
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -541,9 +651,9 @@ const InventarioPage = () => {
             </Alert>
           )}
 
-          {/* SECCIÓN DE DOS COLUMNAS: REGISTRO DE INSUMOS Y RECETARIO */}
+          {/* SECCIÓN DE DOS COLUMNAS: CREACIÓN DE PRODUCTOS/INSUMOS Y RECETARIO */}
           <Row className="g-4 mb-4">
-            {/* COLUMNA IZQUIERDA: 1. NUEVO INSUMO */}
+            {/* COLUMNA IZQUIERDA: 1. NUEVO PRODUCTO O INSUMO */}
             <Col lg={5}>
               <Card id="form-nuevo-insumo" className="kafe-card h-100">
                 <CardBody className="p-4">
@@ -554,7 +664,7 @@ const InventarioPage = () => {
                     <div className="d-flex align-items-center gap-2">
                       <span className="kafe-icon-badge">🫘</span>
                       <h4 className="font-kafe-display fw-bold mb-0" style={{ color: '#4a3326' }}>
-                        1. Nuevo Insumo
+                        1. Nuevo Producto / Insumo
                       </h4>
                     </div>
                     <span
@@ -565,50 +675,117 @@ const InventarioPage = () => {
                     </span>
                   </div>
 
-                  <Form onSubmit={handleCrearInsumo}>
-                    <FormGroup>
-                      <Label for="nombreInsumo" className="small fw-bold" style={{ color: '#4a3326' }}>
-                        Nombre del Insumo
-                      </Label>
-                      <Input
-                        id="nombreInsumo"
-                        type="text"
-                        className="kafe-input"
-                        placeholder="Ej. Café de especialidad, Leche entera..."
-                        value={nuevoInsumo.nombre}
-                        onChange={(e) =>
-                          setNuevoInsumo({ ...nuevoInsumo, nombre: e.target.value })
-                        }
-                        required
-                      />
-                    </FormGroup>
-
+                  <Form onSubmit={handleCrearArticulo}>
                     <Row>
-                      <Col sm={6}>
+                      <Col sm={5}>
                         <FormGroup>
-                          <Label for="unidadInsumo" className="small fw-bold" style={{ color: '#4a3326' }}>
-                            Unidad
+                          <Label for="tipoArticulo" className="small fw-bold" style={{ color: '#4a3326' }}>
+                            Tipo
                           </Label>
                           <Input
-                            id="unidadInsumo"
+                            id="tipoArticulo"
                             type="select"
-                            className="kafe-input"
-                            value={nuevoInsumo.unidad}
-                            onChange={(e) =>
-                              setNuevoInsumo({ ...nuevoInsumo, unidad: e.target.value })
-                            }
+                            className="kafe-input fw-semibold"
+                            value={nuevoArticulo.tipo}
+                            onChange={(e) => {
+                              const tipoSel = e.target.value;
+                              setNuevoArticulo({
+                                ...nuevoArticulo,
+                                tipo: tipoSel,
+                                unidad: tipoSel === 'INSUMO' ? 'g' : 'unidad',
+                              });
+                            }}
                           >
-                            <option value="g">Gramos (g)</option>
-                            <option value="ml">Mililitros (ml)</option>
-                            <option value="unidad">Unidad</option>
+                            <option value="INSUMO">Insumo Bodega</option>
+                            <option value="ELABORADO">Menú Elaborado</option>
+                            <option value="REVENTA">Prod. Reventa</option>
                           </Input>
                         </FormGroup>
                       </Col>
 
-                      <Col sm={6}>
+                      <Col sm={7}>
+                        <FormGroup>
+                          <Label for="nombreArticulo" className="small fw-bold" style={{ color: '#4a3326' }}>
+                            Nombre
+                          </Label>
+                          <Input
+                            id="nombreArticulo"
+                            type="text"
+                            className="kafe-input"
+                            placeholder="Ej. Café en grano, Latte..."
+                            value={nuevoArticulo.nombre}
+                            onChange={(e) =>
+                              setNuevoArticulo({ ...nuevoArticulo, nombre: e.target.value })
+                            }
+                            required
+                          />
+                        </FormGroup>
+                      </Col>
+                    </Row>
+
+                    <Row>
+                      {nuevoArticulo.tipo !== 'ELABORADO' && (
+                        <Col sm={6}>
+                          <FormGroup>
+                            <Label for="unidadArticulo" className="small fw-bold" style={{ color: '#4a3326' }}>
+                              Unidad
+                            </Label>
+                            <Input
+                              id="unidadArticulo"
+                              type="select"
+                              className="kafe-input"
+                              value={nuevoArticulo.unidad}
+                              onChange={(e) =>
+                                setNuevoArticulo({ ...nuevoArticulo, unidad: e.target.value })
+                              }
+                            >
+                              <option value="g">Gramos (g)</option>
+                              <option value="ml">Mililitros (ml)</option>
+                              <option value="unidad">Unidad</option>
+                            </Input>
+                          </FormGroup>
+                        </Col>
+                      )}
+
+                      {nuevoArticulo.tipo !== 'INSUMO' && (
+                        <Col sm={nuevoArticulo.tipo === 'ELABORADO' ? 6 : 6}>
+                          <FormGroup>
+                            <Label for="precioVenta" className="small fw-bold" style={{ color: '#4a3326' }}>
+                              Precio Venta
+                            </Label>
+                            <InputGroup>
+                              <InputGroupText
+                                className="fw-bold"
+                                style={{
+                                  backgroundColor: '#dccab3',
+                                  borderColor: '#dccab3',
+                                  color: '#4a3326',
+                                }}
+                              >
+                                $
+                              </InputGroupText>
+                              <Input
+                                id="precioVenta"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                className="kafe-input"
+                                placeholder="0.00"
+                                value={nuevoArticulo.precio}
+                                onChange={(e) =>
+                                  setNuevoArticulo({ ...nuevoArticulo, precio: e.target.value })
+                                }
+                                required
+                              />
+                            </InputGroup>
+                          </FormGroup>
+                        </Col>
+                      )}
+
+                      <Col sm={nuevoArticulo.tipo === 'REVENTA' ? 12 : 6}>
                         <FormGroup>
                           <Label for="costoUnitario" className="small fw-bold" style={{ color: '#4a3326' }}>
-                            Costo Unitario
+                            Costo Unitario (4 dec.)
                           </Label>
                           <InputGroup>
                             <InputGroupText
@@ -628,10 +805,10 @@ const InventarioPage = () => {
                               min="0"
                               className="kafe-input"
                               placeholder="0.0000"
-                              value={nuevoInsumo.costo_unitario}
+                              value={nuevoArticulo.costo_unitario}
                               onChange={(e) =>
-                                setNuevoInsumo({
-                                  ...nuevoInsumo,
+                                setNuevoArticulo({
+                                  ...nuevoArticulo,
                                   costo_unitario: e.target.value,
                                 })
                               }
@@ -642,63 +819,65 @@ const InventarioPage = () => {
                       </Col>
                     </Row>
 
-                    <Row>
-                      <Col sm={6}>
-                        <FormGroup>
-                          <Label for="stockActual" className="small fw-bold" style={{ color: '#4a3326' }}>
-                            Stock Inicial
-                          </Label>
-                          <Input
-                            id="stockActual"
-                            type="number"
-                            step="0.001"
-                            min="0"
-                            className="kafe-input"
-                            placeholder="0"
-                            value={nuevoInsumo.stock_actual}
-                            onChange={(e) =>
-                              setNuevoInsumo({
-                                ...nuevoInsumo,
-                                stock_actual: e.target.value,
-                              })
-                            }
-                            required
-                          />
-                        </FormGroup>
-                      </Col>
+                    {nuevoArticulo.tipo !== 'ELABORADO' && (
+                      <Row>
+                        <Col sm={6}>
+                          <FormGroup>
+                            <Label for="stockActual" className="small fw-bold" style={{ color: '#4a3326' }}>
+                              Stock Inicial
+                            </Label>
+                            <Input
+                              id="stockActual"
+                              type="number"
+                              step="0.001"
+                              min="0"
+                              className="kafe-input"
+                              placeholder="0"
+                              value={nuevoArticulo.stock_actual}
+                              onChange={(e) =>
+                                setNuevoArticulo({
+                                  ...nuevoArticulo,
+                                  stock_actual: e.target.value,
+                                })
+                              }
+                              required
+                            />
+                          </FormGroup>
+                        </Col>
 
-                      <Col sm={6}>
-                        <FormGroup>
-                          <Label for="stockMinimo" className="small fw-bold" style={{ color: '#4a3326' }}>
-                            Stock Mínimo
-                          </Label>
-                          <Input
-                            id="stockMinimo"
-                            type="number"
-                            step="0.001"
-                            min="0"
-                            className="kafe-input"
-                            placeholder="0"
-                            value={nuevoInsumo.stock_minimo}
-                            onChange={(e) =>
-                              setNuevoInsumo({
-                                ...nuevoInsumo,
-                                stock_minimo: e.target.value,
-                              })
-                            }
-                            required
-                          />
-                        </FormGroup>
-                      </Col>
-                    </Row>
+                        <Col sm={6}>
+                          <FormGroup>
+                            <Label for="stockMinimo" className="small fw-bold" style={{ color: '#4a3326' }}>
+                              Stock Mínimo
+                            </Label>
+                            <Input
+                              id="stockMinimo"
+                              type="number"
+                              step="0.001"
+                              min="0"
+                              className="kafe-input"
+                              placeholder="0"
+                              value={nuevoArticulo.stock_minimo}
+                              onChange={(e) =>
+                                setNuevoArticulo({
+                                  ...nuevoArticulo,
+                                  stock_minimo: e.target.value,
+                                })
+                              }
+                              required
+                            />
+                          </FormGroup>
+                        </Col>
+                      </Row>
+                    )}
 
                     <Button
                       type="submit"
                       block
-                      disabled={guardandoInsumo}
+                      disabled={guardandoArticulo}
                       className="btn-kafe-primary mt-2 py-2"
                     >
-                      {guardandoInsumo ? <Spinner size="sm" /> : '+ Registrar Insumo'}
+                      {guardandoArticulo ? <Spinner size="sm" /> : '+ Guardar en Catálogo'}
                     </Button>
                   </Form>
                 </CardBody>
@@ -720,7 +899,7 @@ const InventarioPage = () => {
                       </h4>
                     </div>
                     <span className="small fw-semibold" style={{ color: '#4a3326' }}>
-                      {elaboradosSucursal.length} productos preparados
+                      {elaboradosSucursal.length} productos preparados activos
                     </span>
                   </div>
 
@@ -808,7 +987,6 @@ const InventarioPage = () => {
                           </Col>
                         </Row>
 
-                        {/* Lista de ingredientes */}
                         <div
                           className="p-3 rounded-3"
                           style={{ backgroundColor: '#f3ede3', border: '1px solid #dccab3' }}
@@ -895,53 +1073,94 @@ const InventarioPage = () => {
             </Col>
           </Row>
 
-          {/* SECCIÓN 3: EXISTENCIAS EN BODEGA */}
+          {/* SECCIÓN 3: BODEGA, GESTIÓN DE CATÁLOGO (EDITAR/DESACTIVAR) E HISTORIAL DE MOVIMIENTOS */}
           <Card className="kafe-card">
             <CardBody className="p-4">
-              <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-                <div className="d-flex align-items-center gap-2">
-                  <span className="kafe-icon-badge">📦</span>
-                  <div>
-                    <h4 className="font-kafe-display fw-bold mb-0" style={{ color: '#4a3326' }}>
-                      3. Existencias en Bodega
-                    </h4>
-                    <small style={{ color: '#4a3326' }}>
-                      {listaTablaBodega.length} artículos registrados en Sucursal 0{sucursalActiva}
-                    </small>
-                  </div>
-                </div>
+              {/* Selector de vista inferior */}
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom" style={{ borderColor: '#dccab3' }}>
+                <ButtonGroup size="sm">
+                  <Button
+                    className={seccionTabla === 'BODEGA' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                    onClick={() => {
+                      setSeccionTabla('BODEGA');
+                      setFiltroTabla('TODOS');
+                    }}
+                  >
+                    📦 Existencias en Bodega
+                  </Button>
+                  <Button
+                    className={seccionTabla === 'CATALOGO' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                    onClick={() => {
+                      setSeccionTabla('CATALOGO');
+                      setFiltroTabla('TODOS');
+                    }}
+                  >
+                    ✏️ Editar / Desactivar Catálogo
+                  </Button>
+                  <Button
+                    className={seccionTabla === 'KARDEX' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                    onClick={() => setSeccionTabla('KARDEX')}
+                  >
+                    📜 Historial de Movimientos ({movimientos.length})
+                  </Button>
+                </ButtonGroup>
 
                 <div className="d-flex flex-wrap align-items-center gap-2">
                   <Input
                     type="search"
                     bsSize="sm"
                     className="kafe-input"
-                    placeholder="Buscar por nombre..."
-                    style={{ width: '200px' }}
+                    placeholder="Buscar artículo o referencia..."
+                    style={{ width: '215px' }}
                     value={busqueda}
                     onChange={(e) => setBusqueda(e.target.value)}
                   />
 
-                  <ButtonGroup size="sm">
-                    <Button
-                      className={filtroTabla === 'TODOS' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
-                      onClick={() => setFiltroTabla('TODOS')}
+                  {seccionTabla !== 'KARDEX' && (
+                    <ButtonGroup size="sm">
+                      <Button
+                        className={filtroTabla === 'TODOS' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                        onClick={() => setFiltroTabla('TODOS')}
+                      >
+                        Todos
+                      </Button>
+                      <Button
+                        className={filtroTabla === 'INSUMO' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                        onClick={() => setFiltroTabla('INSUMO')}
+                      >
+                        Insumos
+                      </Button>
+                      {seccionTabla === 'CATALOGO' && (
+                        <Button
+                          className={filtroTabla === 'ELABORADO' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                          onClick={() => setFiltroTabla('ELABORADO')}
+                        >
+                          Elaborados
+                        </Button>
+                      )}
+                      <Button
+                        className={filtroTabla === 'REVENTA' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
+                        onClick={() => setFiltroTabla('REVENTA')}
+                      >
+                        Reventa
+                      </Button>
+                    </ButtonGroup>
+                  )}
+
+                  {seccionTabla === 'CATALOGO' && (
+                    <Input
+                      type="select"
+                      bsSize="sm"
+                      className="kafe-input fw-semibold"
+                      style={{ width: '130px' }}
+                      value={filtroEstadoCatalogo}
+                      onChange={(e) => setFiltroEstadoCatalogo(e.target.value)}
                     >
-                      Todos
-                    </Button>
-                    <Button
-                      className={filtroTabla === 'INSUMO' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
-                      onClick={() => setFiltroTabla('INSUMO')}
-                    >
-                      Insumos
-                    </Button>
-                    <Button
-                      className={filtroTabla === 'REVENTA' ? 'btn-kafe-primary' : 'btn-kafe-outline'}
-                      onClick={() => setFiltroTabla('REVENTA')}
-                    >
-                      Reventa
-                    </Button>
-                  </ButtonGroup>
+                      <option value="ACTIVOS">Solo Activos</option>
+                      <option value="INACTIVOS">Desactivados</option>
+                      <option value="TODOS">Todos</option>
+                    </Input>
+                  )}
                 </div>
               </div>
 
@@ -949,16 +1168,19 @@ const InventarioPage = () => {
                 <div className="text-center py-4">
                   <Spinner style={{ color: '#5b1e2d' }} />
                 </div>
-              ) : (
+              ) : seccionTabla === 'BODEGA' ? (
+                /* TABLA 3A: EXISTENCIAS EN BODEGA */
                 <Table responsive hover className="kafe-table mb-0 align-middle">
                   <thead>
                     <tr>
                       <th className="py-3 ps-3">ID</th>
                       <th className="py-3">Producto / Insumo</th>
                       <th className="py-3">Tipo</th>
+                      <th className="py-3">Costo Unit.</th>
                       <th className="py-3">Stock Actual</th>
                       <th className="py-3">Stock Mínimo</th>
-                      <th className="py-3 pe-3 text-end">Estado</th>
+                      <th className="py-3">Estado</th>
+                      <th className="py-3 pe-3 text-end">Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -985,13 +1207,14 @@ const InventarioPage = () => {
                               {item.tipo}
                             </Badge>
                           </td>
+                          <td>${Number(item.costo_unitario || 0).toFixed(4)}</td>
                           <td className="fw-bold">
                             {item.stock_actual} {item.unidad}
                           </td>
                           <td>
                             {item.stock_minimo} {item.unidad}
                           </td>
-                          <td className="pe-3 text-end">
+                          <td>
                             <Badge
                               color="none"
                               className={
@@ -1001,9 +1224,160 @@ const InventarioPage = () => {
                               {esCritico ? 'Bajo Stock' : 'Disponible'}
                             </Badge>
                           </td>
+                          <td className="pe-3 text-end">
+                            <Button
+                              size="sm"
+                              className="btn-kafe-outline py-0 px-2"
+                              onClick={() => abrirModalEditar(item)}
+                            >
+                              Editar
+                            </Button>
+                          </td>
                         </tr>
                       );
                     })}
+                  </tbody>
+                </Table>
+              ) : seccionTabla === 'CATALOGO' ? (
+                /* TABLA 3B: GESTIÓN DE CATÁLOGO (EDITAR Y DESACTIVAR) */
+                <Table responsive hover className="kafe-table mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th className="py-3 ps-3">ID</th>
+                      <th className="py-3">Nombre</th>
+                      <th className="py-3">Tipo</th>
+                      <th className="py-3">Precio Venta</th>
+                      <th className="py-3">Costo Unit.</th>
+                      <th className="py-3">Stock</th>
+                      <th className="py-3">Estado</th>
+                      <th className="py-3 pe-3 text-end">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {listaCatalogoFiltrada.map((item) => (
+                      <tr key={item.id_producto} className="bg-white">
+                        <td className="ps-3 fw-bold" style={{ color: '#5b1e2d' }}>
+                          #{item.id_producto}
+                        </td>
+                        <td className="fw-semibold">{item.nombre}</td>
+                        <td>
+                          <Badge
+                            color="none"
+                            className={
+                              item.tipo === 'INSUMO'
+                                ? 'badge-oto-cafe'
+                                : item.tipo === 'ELABORADO'
+                                  ? 'badge-oto-terracota'
+                                  : 'badge-oto-arena'
+                            }
+                          >
+                            {item.tipo}
+                          </Badge>
+                        </td>
+                        <td>
+                          {item.tipo === 'INSUMO'
+                            ? '—'
+                            : `$${Number(item.precio || 0).toFixed(2)}`}
+                        </td>
+                        <td>${Number(item.costo_unitario || 0).toFixed(4)}</td>
+                        <td>
+                          {item.tipo === 'ELABORADO'
+                            ? 'Por receta'
+                            : `${item.stock_actual} ${item.unidad}`}
+                        </td>
+                        <td>
+                          <Badge
+                            color="none"
+                            className={item.activo ? 'badge-oto-crema' : 'badge-oto-cafe'}
+                          >
+                            {item.activo ? 'Activo' : 'Desactivado'}
+                          </Badge>
+                        </td>
+                        <td className="pe-3 text-end">
+                          <div className="d-inline-flex gap-2">
+                            <Button
+                              size="sm"
+                              className="btn-kafe-outline py-0 px-2"
+                              onClick={() => abrirModalEditar(item)}
+                            >
+                              Editar
+                            </Button>
+                            <Button
+                              size="sm"
+                              className={
+                                item.activo
+                                  ? 'btn-kafe-primary py-0 px-2'
+                                  : 'btn-kafe-outline py-0 px-2'
+                              }
+                              onClick={() => handleToggleEstado(item)}
+                            >
+                              {item.activo ? 'Desactivar' : 'Reactivar'}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              ) : (
+                /* TABLA 3C: HISTORIAL DE MOVIMIENTOS (KARDEX) */
+                <Table responsive hover className="kafe-table mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th className="py-3 ps-3">Fecha y Hora</th>
+                      <th className="py-3">Artículo</th>
+                      <th className="py-3">Movimiento</th>
+                      <th className="py-3">Cantidad</th>
+                      <th className="py-3">Stock Ant. → Nuevo</th>
+                      <th className="py-3 pe-3">Referencia</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movimientosFiltrados.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="text-center py-4 small">
+                          Aún no hay movimientos registrados en Sucursal 0{sucursalActiva}.
+                        </td>
+                      </tr>
+                    ) : (
+                      movimientosFiltrados.map((mov) => {
+                        const cantNum = Number(mov.cantidad);
+                        const esSalida = cantNum < 0;
+
+                        return (
+                          <tr key={mov.id_movimiento} className="bg-white">
+                            <td className="ps-3 small">
+                              {new Date(mov.fecha).toLocaleString('es-SV')}
+                            </td>
+                            <td className="fw-semibold">{mov.producto_nombre}</td>
+                            <td>
+                              <Badge
+                                color="none"
+                                className={
+                                  mov.tipo_movimiento === 'VENTA'
+                                    ? 'badge-oto-terracota'
+                                    : mov.tipo_movimiento === 'ENTRADA'
+                                      ? 'badge-oto-crema'
+                                      : 'badge-oto-arena'
+                                }
+                              >
+                                {mov.tipo_movimiento}
+                              </Badge>
+                            </td>
+                            <td
+                              className="fw-bold"
+                              style={{ color: esSalida ? '#5b1e2d' : '#4a3326' }}
+                            >
+                              {esSalida ? cantNum : `+${cantNum}`} {mov.unidad}
+                            </td>
+                            <td className="small">
+                              {mov.stock_anterior} → <strong>{mov.stock_nuevo}</strong> {mov.unidad}
+                            </td>
+                            <td className="pe-3 small">{mov.referencia || '—'}</td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </Table>
               )}
@@ -1011,6 +1385,153 @@ const InventarioPage = () => {
           </Card>
         </Container>
       </div>
+
+      {/* MODAL PARA EDITAR PRODUCTO O INSUMO */}
+      <Modal
+        isOpen={modalEditarAbierto}
+        toggle={() => setModalEditarAbierto(false)}
+        centered
+      >
+        <ModalHeader
+          toggle={() => setModalEditarAbierto(false)}
+          style={{ backgroundColor: '#f3ede3', color: '#4a3326', borderColor: '#dccab3' }}
+        >
+          <span className="font-kafe-display fw-bold">
+            Editar {articuloEditando?.tipo} #{articuloEditando?.id_producto}
+          </span>
+        </ModalHeader>
+        {articuloEditando && (
+          <Form onSubmit={handleGuardarEdicion}>
+            <ModalBody style={{ backgroundColor: '#ffffff', color: '#4a3326' }}>
+              <FormGroup>
+                <Label className="small fw-bold">Nombre</Label>
+                <Input
+                  type="text"
+                  className="kafe-input"
+                  value={articuloEditando.nombre}
+                  onChange={(e) =>
+                    setArticuloEditando({ ...articuloEditando, nombre: e.target.value })
+                  }
+                  required
+                />
+              </FormGroup>
+
+              <Row>
+                {articuloEditando.tipo !== 'INSUMO' && (
+                  <Col sm={6}>
+                    <FormGroup>
+                      <Label className="small fw-bold">Precio Venta ($)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="kafe-input"
+                        value={articuloEditando.precio}
+                        onChange={(e) =>
+                          setArticuloEditando({ ...articuloEditando, precio: e.target.value })
+                        }
+                        required
+                      />
+                    </FormGroup>
+                  </Col>
+                )}
+
+                <Col sm={articuloEditando.tipo === 'INSUMO' ? 12 : 6}>
+                  <FormGroup>
+                    <Label className="small fw-bold">Costo Unitario (4 decimales)</Label>
+                    <Input
+                      type="number"
+                      step="0.0001"
+                      min="0"
+                      className="kafe-input"
+                      value={articuloEditando.costo_unitario}
+                      onChange={(e) =>
+                        setArticuloEditando({
+                          ...articuloEditando,
+                          costo_unitario: e.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </FormGroup>
+                </Col>
+              </Row>
+
+              {articuloEditando.tipo !== 'ELABORADO' && (
+                <Row>
+                  <Col sm={4}>
+                    <FormGroup>
+                      <Label className="small fw-bold">Unidad</Label>
+                      <Input
+                        type="select"
+                        className="kafe-input"
+                        value={articuloEditando.unidad}
+                        onChange={(e) =>
+                          setArticuloEditando({ ...articuloEditando, unidad: e.target.value })
+                        }
+                      >
+                        <option value="g">g</option>
+                        <option value="ml">ml</option>
+                        <option value="unidad">unidad</option>
+                      </Input>
+                    </FormGroup>
+                  </Col>
+                  <Col sm={4}>
+                    <FormGroup>
+                      <Label className="small fw-bold">Stock Actual</Label>
+                      <Input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        className="kafe-input"
+                        value={articuloEditando.stock_actual}
+                        onChange={(e) =>
+                          setArticuloEditando({
+                            ...articuloEditando,
+                            stock_actual: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </FormGroup>
+                  </Col>
+                  <Col sm={4}>
+                    <FormGroup>
+                      <Label className="small fw-bold">Stock Mínimo</Label>
+                      <Input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        className="kafe-input"
+                        value={articuloEditando.stock_minimo}
+                        onChange={(e) =>
+                          setArticuloEditando({
+                            ...articuloEditando,
+                            stock_minimo: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </FormGroup>
+                  </Col>
+                </Row>
+              )}
+            </ModalBody>
+            <ModalFooter style={{ backgroundColor: '#f3ede3', borderColor: '#dccab3' }}>
+              <Button
+                type="button"
+                className="btn-kafe-outline"
+                onClick={() => setModalEditarAbierto(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" className="btn-kafe-primary" disabled={guardandoEdicion}>
+                {guardandoEdicion ? <Spinner size="sm" /> : 'Guardar Cambios'}
+              </Button>
+            </ModalFooter>
+          </Form>
+        )}
+      </Modal>
     </div>
   );
 };
