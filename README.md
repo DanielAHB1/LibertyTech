@@ -211,4 +211,4 @@ Después de cada `git pull`, si cambió algún `package.json`, ejecutar `npm ins
 
 ## Equipo
 
-Proyecto desarrollado por el equipo LibertyTech (8 integrantes). Se utilizaron herramientas de IA como apoyo, declaradas en la bibliografía de la investigación según las indicaciones del proyecto.
+Proyecto desarrollado por el equipo LibertyTech (7 integrantes). Se utilizaron herramientas de IA como apoyo, declaradas en la bibliografía de la investigación según las indicaciones del proyecto.
