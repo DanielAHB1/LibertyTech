@@ -117,6 +117,11 @@ export default function ModuloComprasProveedores() {
         padding: '18px 20px'
     };
 
+    const cambiarPestana = (nuevaTab) => {
+        setMensaje(null);
+        setTab(nuevaTab);
+    };
+
     // Mostrar proveedores, productos, compras y cuentas por pagar
     const cargarDatos = async () => {
         setCargando(true);
@@ -154,20 +159,20 @@ export default function ModuloComprasProveedores() {
 
     // Agrega una nueva fila de insumo/producto al formulario de compra
     const agregarLinea = () => {
-        setItems([...items, { id_producto: '', cantidad: '', costo_unitario: '' }]);
+        setItems((prev) => [...prev, { id_producto: '', cantidad: '', costo_unitario: '' }]);
     };
 
     // Quita una fila si hay más de una
     const eliminarLinea = (index) => {
         if (items.length === 1) return;
-        setItems(items.filter((_, i) => i !== index));
+        setItems((prev) => prev.filter((_, i) => i !== index));
     };
 
     // Actualiza un campo de una fila específica
     const cambiarLinea = (index, campo, valor) => {
-        const copia = [...items];
-        copia[index][campo] = valor;
-        setItems(copia);
+        setItems((prev) =>
+            prev.map((fila, i) => (i === index ? { ...fila, [campo]: valor } : fila))
+        );
     };
 
     // Calcula el total en la interfaz
@@ -248,6 +253,7 @@ export default function ModuloComprasProveedores() {
     // Marca una compra PENDIENTE como PAGADA
     const handleMarcarPagada = async (idCompra) => {
         setMensaje(null);
+        setCargando(true);
         try {
             const res = await axios.patch(`${API_URL}/compras/${idCompra}/pagar`);
             setMensaje({ tipo: 'exito', texto: res.data.mensaje || 'Compra actualizada a PAGADA.' });
@@ -257,6 +263,8 @@ export default function ModuloComprasProveedores() {
                 tipo: 'error',
                 texto: err.response?.data?.mensaje || 'Error al actualizar estado de pago.'
             });
+        } finally {
+            setCargando(false);
         }
     };
 
@@ -295,6 +303,7 @@ export default function ModuloComprasProveedores() {
 
     // Carga los datos de un proveedor en el formulario para editarlo
     const iniciarEdicionProveedor = (prov) => {
+        setMensaje(null);
         setEditandoId(prov.id_proveedor);
         setFormProveedor({
             empresa: prov.empresa || '',
@@ -309,15 +318,22 @@ export default function ModuloComprasProveedores() {
     // Elimina un proveedor si no tiene compras asociadas
     const handleEliminarProveedor = async (idProveedor) => {
         setMensaje(null);
+        setCargando(true);
         try {
             await axios.delete(`${API_URL}/proveedores/${idProveedor}`);
             setMensaje({ tipo: 'exito', texto: 'Proveedor eliminado.' });
+            if (editandoId === idProveedor) {
+                setEditandoId(null);
+                setFormProveedor({ empresa: '', telefono: '', nrc: '', nit: '', dias_credito: 15 });
+            }
             await cargarDatos();
         } catch (err) {
             setMensaje({
                 tipo: 'error',
                 texto: err.response?.data?.mensaje || 'No se pudo eliminar el proveedor.'
             });
+        } finally {
+            setCargando(false);
         }
     };
 
@@ -444,7 +460,11 @@ export default function ModuloComprasProveedores() {
                             aria-label="Seleccionar sucursal"
                             style={{ ...estiloInputInline, fontWeight: '600' }}
                             value={formCompra.id_sucursal}
-                            onChange={(e) => setFormCompra({ ...formCompra, id_sucursal: e.target.value })}
+                            onChange={(e) => {
+                                const nuevaSucursal = Number(e.target.value);
+                                setFormCompra({ ...formCompra, id_sucursal: nuevaSucursal });
+                                setItems([{ id_producto: '', cantidad: '', costo_unitario: '' }]);
+                            }}
                         >
                             <option value={1}>01 - Escalón</option>
                             <option value={2}>02 - Santa Elena</option>
@@ -557,7 +577,7 @@ export default function ModuloComprasProveedores() {
                 <button
                     type="button"
                     style={estiloBotonSecundario}
-                    onClick={() => setTab('historial')}
+                    onClick={() => cambiarPestana('historial')}
                 >
                     Ver Cuentas
                 </button>
@@ -565,13 +585,13 @@ export default function ModuloComprasProveedores() {
 
             {/* NAVEGACIÓN DE PESTAÑAS */}
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <button type="button" style={estiloPestana(tab === 'compra')} onClick={() => setTab('compra')}>
+                <button type="button" style={estiloPestana(tab === 'compra')} onClick={() => cambiarPestana('compra')}>
                     Registrar Compra
                 </button>
-                <button type="button" style={estiloPestana(tab === 'historial')} onClick={() => setTab('historial')}>
+                <button type="button" style={estiloPestana(tab === 'historial')} onClick={() => cambiarPestana('historial')}>
                     Historial y Cuentas por Pagar
                 </button>
-                <button type="button" style={estiloPestana(tab === 'proveedores')} onClick={() => setTab('proveedores')}>
+                <button type="button" style={estiloPestana(tab === 'proveedores')} onClick={() => cambiarPestana('proveedores')}>
                     Proveedores
                 </button>
             </div>
@@ -900,6 +920,7 @@ export default function ModuloComprasProveedores() {
                                                 <td>
                                                     <button
                                                         type="button"
+                                                        disabled={cargando}
                                                         style={{ ...estiloBotonSecundario, padding: '5px 9px', fontSize: '12px', marginRight: '5px' }}
                                                         onClick={() => iniciarEdicionProveedor(prov)}
                                                     >
@@ -907,6 +928,7 @@ export default function ModuloComprasProveedores() {
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        disabled={cargando}
                                                         style={{ ...estiloBotonSuave, padding: '5px 9px', fontSize: '12px' }}
                                                         onClick={() => handleEliminarProveedor(prov.id_proveedor)}
                                                     >
@@ -955,6 +977,7 @@ export default function ModuloComprasProveedores() {
                                                     <td>
                                                         <button
                                                             type="button"
+                                                            disabled={cargando}
                                                             style={{ ...estiloBotonPrimario, padding: '5px 10px', fontSize: '12px' }}
                                                             onClick={() => handleMarcarPagada(cxp.id_compra)}
                                                         >
@@ -1024,7 +1047,7 @@ export default function ModuloComprasProveedores() {
                                 <button
                                     type="button"
                                     style={estiloBotonSuave}
-                                    onClick={() => setTab('proveedores')}
+                                    onClick={() => cambiarPestana('proveedores')}
                                 >
                                     Administrar todos
                                 </button>
