@@ -10,10 +10,13 @@ const consulta = (filtros = {}) => {
 // ---------- EMPLEADOS ----------
 
 export async function obtenerEmpleados(filtros = {}) {
-  const d = await solicitud(`/empleados${consulta(filtros)}`);
+  const { estado, ...filtrosApi } = filtros;
+  const d = await solicitud(`/empleados${consulta(filtrosApi)}`);
   let lista = d.empleados ?? [];
   if (filtros.id_sucursal) lista = lista.filter((e) => String(e.id_sucursal) === String(filtros.id_sucursal));
   if (filtros.cargo) lista = lista.filter((e) => e.cargo === filtros.cargo);
+  if (estado === "activos") lista = lista.filter((e) => e.activo !== false && Number(e.activo) !== 0);
+  if (estado === "inactivos") lista = lista.filter((e) => e.activo === false || Number(e.activo) === 0);
   return lista;
 }
 
@@ -25,6 +28,8 @@ export async function obtenerEmpleado(id) {
 export const crearEmpleado = (e) => solicitud("/empleados", { metodo: "POST", cuerpo: e });
 export const actualizarEmpleado = (id, e) => solicitud(`/empleados/${id}`, { metodo: "PUT", cuerpo: e });
 export const eliminarEmpleado = (id) => solicitud(`/empleados/${id}`, { metodo: "DELETE" });
+export const cambiarEstadoEmpleado = (id, activo) =>
+  solicitud(`/empleados/${id}/estado`, { metodo: "PATCH", cuerpo: { activo } });
 
 // ---------- NÓMINA ----------
 
@@ -36,12 +41,13 @@ function adaptarBoleta(b) {
     apellido: b.apellido ?? "",
     cargo: b.cargo ?? "",
     dui: b.dui ?? "",
-    salario_quincenal: b.salario_bruto ?? 0,
-    isss: deducciones.isss ?? 0,
-    afp: deducciones.afp ?? 0,
-    renta: deducciones.isr ?? 0,
-    total_descuentos: deducciones.total ?? 0,
-    liquido: b.salario_neto ?? 0,
+    // El servicio actual usa objetos anidados; el seed inicial guarda campos planos.
+    salario_quincenal: b.salario_bruto ?? b.salario_quincenal ?? null,
+    isss: deducciones.isss ?? b.isss ?? null,
+    afp: deducciones.afp ?? b.afp ?? null,
+    renta: deducciones.isr ?? b.isr ?? b.renta ?? null,
+    total_descuentos: deducciones.total ?? b.total_deducciones ?? b.total_descuentos ?? null,
+    liquido: b.salario_neto ?? b.liquido ?? null,
   };
 }
 
@@ -64,4 +70,18 @@ export async function obtenerPlanilla(id) {
   if (!planilla) throw new ErrorApi("La planilla solicitada no existe.", 404);
   const { boletas = [], ...cabecera } = planilla;
   return { planilla: cabecera, boletas };
+}
+
+export async function obtenerBoleta(idPlanilla, idEmpleado) {
+  const d = await solicitud(`/nomina/${idPlanilla}/empleado/${idEmpleado}/boleta`);
+  return {
+    planilla: {
+      id_planilla: d.id_planilla,
+      id_sucursal: d.id_sucursal,
+      periodo_inicio: d.periodo_inicio,
+      periodo_fin: d.periodo_fin,
+      fecha_pago: d.fecha_pago,
+    },
+    boleta: adaptarBoleta(d.boleta ?? {}),
+  };
 }
