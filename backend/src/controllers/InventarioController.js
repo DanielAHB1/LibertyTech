@@ -1,47 +1,20 @@
 const Inventariorecetas = require('../services/Inventariorecetas');
 
 class InventarioController {
-    async descontarPorVenta(req, res) {
+    // Consultar el estado actual del inventario (insumos y productos de reventa)
+    async obtenerEstadoInventario(req, res) {
         try {
-            // Endpoint para descontar inventario a partir de los productos que se han vendido en un pedido o venta
-            const productosVendidos = Array.isArray(req.body) ? req.body : req.body?.productosVendidos;
+            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
+            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
 
-            // Valida que haya al menos un producto
-            if (!Array.isArray(productosVendidos) || productosVendidos.length === 0) {
+            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
                 return res.status(400).json({
                     ok: false,
-                    mensaje: 'Debes de tener al menos un producto en "productosVendidos" con productoId y cantidad'
+                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
                 });
             }
 
-            const resultado = await Inventariorecetas.descontarporventa(productosVendidos);
-
-            // Responderá con 200 y el resumen además de las alertas generadas por el servicio
-            return res.status(200).json({
-                ok: true,
-                ...resultado
-            });
-        } catch (error) {
-            const msm = error.message || 'Error al procesar el descuento de inventario';
-            const esErrorValidacion =
-                msm.includes('invalido') ||
-                msm.includes('no existe') ||
-                msm.includes('no tiene una receta') ||
-                msm.includes('Tipo de producto no valido') ||
-                msm.includes('Stock insuficiente');
-
-            return res.status(esErrorValidacion ? 400 : 500).json({
-                ok: false,
-                mensaje: msm
-            });
-        }
-    }
-
-
-    //consultar ele stado actual del inventario (los insumos y los productos de reventa)
-    async obtenerEstadoInventario(req, res) {
-        try {
-            const estado = await Inventariorecetas.obtenerEstadoInventario();
+            const estado = await Inventariorecetas.obtenerEstadoInventario(null, idSucursal);
             return res.status(200).json({
                 ok: true,
                 ...estado
@@ -57,7 +30,17 @@ class InventarioController {
 
     async obtenerAlertas(req, res) {
         try {
-            const alertas = await Inventariorecetas.obtenerAlertasStockMinimo();
+            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
+            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
+
+            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({
+                    ok: false,
+                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
+                });
+            }
+
+            const alertas = await Inventariorecetas.obtenerAlertasStockMinimo(null, idSucursal);
             return res.status(200).json({
                 ok: true,
                 alertasStockMinimo: alertas
@@ -71,12 +54,11 @@ class InventarioController {
         }
     }
 
-    //para registrar nuevo insumo base:
-
-    async crearInsumo(req, res) { //registrara una nueva materia prima
+    // Registrar nuevo insumo base
+    async crearInsumo(req, res) {
         try {
             const { nombre, unidad } = req.body;
-            if (!nombre || !unidad) { //debe de tener un nombre y la unidad que se registrara
+            if (!nombre || !unidad) {
                 return res.status(400).json({
                     ok: false,
                     mensaje: 'Los campos "nombre" y "unidad" son obligatorios para poder registrar un insumo'
@@ -97,11 +79,20 @@ class InventarioController {
         }
     }
 
-    //para consultar los productos del menu que se preparan con receta
-
+    // Consultar los productos del menú que se preparan con receta
     async obtenerProductosElaborados(req, res) {
         try {
-            const elaborados = await Inventariorecetas.obtenerProductosElaborados();
+            const sucursalParam = req.query.id_sucursal ?? req.query.sucursalId;
+            const idSucursal = sucursalParam !== undefined ? Number(sucursalParam) : null;
+
+            if (idSucursal !== null && (!Number.isInteger(idSucursal) || idSucursal <= 0)) {
+                return res.status(400).json({
+                    ok: false,
+                    mensaje: 'El parámetro "id_sucursal" debe ser un número entero válido.'
+                });
+            }
+
+            const elaborados = await Inventariorecetas.obtenerProductosElaborados(idSucursal);
 
             return res.status(200).json({
                 ok: true,
@@ -116,8 +107,7 @@ class InventarioController {
         }
     }
 
-    //ingredientes que lleva un producto elaborado
-
+    // Ingredientes que lleva un producto elaborado
     async obtenerReceta(req, res) {
         try {
             const idProducto = Number(req.params.idProducto);
@@ -144,9 +134,7 @@ class InventarioController {
         }
     }
 
-
-
-    //para agregar un ingredietne a la receta de un producto elaborado
+    // Agregar o actualizar un ingrediente en la receta de un producto elaborado
     async guardarInsumoreceta(req, res) {
         try {
             const { id_producto_elaborado, id_insumo, cantidad_requerida } = req.body;
@@ -169,15 +157,20 @@ class InventarioController {
                 ...resultado
             });
         } catch (error) {
-            return res.status(500).json({
+            const msm = error.message || 'Error al guardar el ingrediente en la receta.';
+            const esValidacion =
+                msm.includes('no existe') ||
+                msm.includes('misma sucursal') ||
+                msm.includes('debe ser de tipo');
+
+            return res.status(esValidacion ? 400 : 500).json({
                 ok: false,
-                mensaje: 'Error al guardar el ingrediente en la receta.',
-                detalle: error.message
+                mensaje: msm
             });
         }
     }
 
-    //quita el ingrediente de una receta 
+    // Quita el ingrediente de una receta
     async eliminarInsumoReceta(req, res) {
         try {
             const idReceta = Number(req.params.idReceta);
