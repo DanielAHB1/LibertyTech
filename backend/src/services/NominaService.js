@@ -1,420 +1,440 @@
-
 const { getPool, sql } = require('../config/db');
 
-// CONSTANTES LEGALES
+// Tasas de deducción del trabajador.
 
 const TASAS = Object.freeze({
-    ISSS_TRABAJADOR: 0.03,
-    AFP_TRABAJADOR: 0.0725,
-    ISSS_TECHO_MENSUAL: 1000,
-    ISSS_TECHO_QUINCENAL: 500
+  ISSS_TRABAJADOR: 0.03,
+  AFP_TRABAJADOR: 0.0725,
+  ISSS_TECHO_QUINCENAL: 500
 });
 
+// Tabla de retención quincenal que utiliza actualmente el proyecto.
+
 const TABLA_ISR_QUINCENAL = Object.freeze([
-    { hasta: 275.00, tasa: 0, exceso: 0, cuotaFija: 0 },
-    { hasta: 447.62, tasa: 0.10, exceso: 275.00, cuotaFija: 8.83 },
-    { hasta: 1019.05, tasa: 0.20, exceso: 447.62, cuotaFija: 30.00 },
-    { hasta: Infinity, tasa: 0.30, exceso: 1019.05, cuotaFija: 144.28 }
+  { hasta: 275.00, tasa: 0, exceso: 0, cuotaFija: 0 },
+  { hasta: 447.62, tasa: 0.10, exceso: 275.00, cuotaFija: 8.83 },
+  { hasta: 1019.05, tasa: 0.20, exceso: 447.62, cuotaFija: 30.00 },
+  { hasta: Infinity, tasa: 0.30, exceso: 1019.05, cuotaFija: 144.28 }
 ]);
 
-// FUNCIONES AUXILIARES
+// Redondea los resultados a dos decimales.
 
 function dinero(valor) {
-    return Math.round(
-        (Number(valor) + Number.EPSILON) * 100
-    ) / 100;
+  return Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
 }
+
+// Verifica que el salario sea un número mayor que cero.
 
 function validarNumeroPositivo(valor, nombre) {
-    const numero = Number(valor);
+  const numero = Number(valor);
 
-    if (!Number.isFinite(numero) || numero < 0) {
-        throw new Error(
-            `${nombre} debe ser un número mayor o igual a cero.`
-        );
-    }
+  if (!Number.isFinite(numero) || numero <= 0) {
+    throw new Error(`${nombre} debe ser un número mayor a cero.`);
+  }
 
-    return numero;
+  return numero;
 }
 
-// CÁLCULO ISSS
+// Calcula el ISSS con el límite salarial quincenal.
 
 function calcularISSS(salarioBruto) {
-    const base = Math.min(
-        salarioBruto,
-        TASAS.ISSS_TECHO_QUINCENAL
-    );
-
-    return dinero(base * TASAS.ISSS_TRABAJADOR);
+  return dinero(
+    Math.min(Number(salarioBruto), TASAS.ISSS_TECHO_QUINCENAL) *
+    TASAS.ISSS_TRABAJADOR
+  );
 }
 
-// CÁLCULO AFP
+// Calcula la cotización del AFP.
 
 function calcularAFP(salarioBruto) {
-    return dinero(
-        salarioBruto * TASAS.AFP_TRABAJADOR
-    );
+  return dinero(Number(salarioBruto) * TASAS.AFP_TRABAJADOR);
 }
 
-// CÁLCULO ISR
+// Calcula la retención de renta según el tramo correspondiente.
 
 function calcularISRQuincenal(rentaGravada) {
-    const base = dinero(
-        Math.max(0, Number(rentaGravada) || 0)
-    );
+  const base = dinero(Math.max(0, Number(rentaGravada) || 0));
+  const tramo = TABLA_ISR_QUINCENAL.find(x => base <= x.hasta);
 
-    const tramo = TABLA_ISR_QUINCENAL.find(
-        item => base <= item.hasta
-    );
+  if (!tramo || tramo.tasa === 0) {
+    return 0;
+  }
 
-    if (!tramo || tramo.tasa === 0) {
-        return 0;
-    }
-
-    return dinero(
-        (base - tramo.exceso) * tramo.tasa +
-        tramo.cuotaFija
-    );
+  return dinero(
+    (base - tramo.exceso) * tramo.tasa + tramo.cuotaFija
+  );
 }
 
-// GENERAR BOLETA INDIVIDUAL
+// Genera la boleta de pago de un empleado.
 
 function calcularBoleta(empleado) {
-    const salarioMensual = validarNumeroPositivo(
-        empleado.salario_mensual,
-        'salario_mensual'
-    );
+  const salarioMensual = validarNumeroPositivo(
+    empleado.salario_mensual,
+    'salario_mensual'
+  );
 
-    const salarioBruto = dinero(salarioMensual / 2);
+  const salarioBruto = dinero(salarioMensual / 2);
+  const isss = calcularISSS(salarioBruto);
+  const afp = calcularAFP(salarioBruto);
 
-    const isss = calcularISSS(salarioBruto);
+  const rentaGravada = dinero(
+    Math.max(0, salarioBruto - isss - afp)
+  );
 
-    const afp = calcularAFP(salarioBruto);
+  const isr = calcularISRQuincenal(rentaGravada);
+  const totalDeducciones = dinero(isss + afp + isr);
 
-    const rentaGravada = dinero(
-        Math.max(0, salarioBruto - isss - afp)
-    );
-
-    const isr = calcularISRQuincenal(rentaGravada);
-
-    const totalDeducciones = dinero(
-        isss + afp + isr
-    );
-
-    const salarioNeto = dinero(
-        salarioBruto - totalDeducciones
-    );
-
-    return {
-        id_empleado: empleado.id_empleado,
-
-        nombre: `${empleado.nombre || ''} ${empleado.apellido || ''}`.trim(),
-
-        cargo: empleado.cargo,
-
-        dui: empleado.dui,
-
-        salario_mensual: dinero(salarioMensual),
-
-        salario_bruto: salarioBruto,
-
-        renta_gravada: rentaGravada,
-
-        deducciones: {
-            isss,
-            afp,
-            isr,
-            total: totalDeducciones
-        },
-
-        salario_neto: salarioNeto
-    };
+  return {
+    id_empleado: empleado.id_empleado,
+    nombre: `${empleado.nombre || ''} ${empleado.apellido || ''}`.trim(),
+    cargo: empleado.cargo,
+    dui: empleado.dui,
+    salario_mensual: dinero(salarioMensual),
+    salario_bruto: salarioBruto,
+    renta_gravada: rentaGravada,
+    deducciones: {
+      isss,
+      afp,
+      isr,
+      total: totalDeducciones
+    },
+    salario_neto: dinero(salarioBruto - totalDeducciones)
+  };
 }
 
-// VALIDAR PERÍODO
+// Comprueba que la fecha exista y tenga el formato correcto.
 
 function validarFecha(fecha, campo) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha))) {
-        throw new Error(
-            `${campo} debe tener formato YYYY-MM-DD.`
-        );
-    }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ''))) {
+    throw new Error(`${campo} debe tener formato YYYY-MM-DD.`);
+  }
 
-    const [anio, mes, dia] = fecha.split('-').map(Number);
+  const [y, m, d] = fecha.split('-').map(Number);
+  const f = new Date(Date.UTC(y, m - 1, d));
 
-    const fechaUTC = new Date(
-        Date.UTC(anio, mes - 1, dia)
-    );
-
-    if (
-        fechaUTC.getUTCFullYear() !== anio ||
-        fechaUTC.getUTCMonth() !== mes - 1 ||
-        fechaUTC.getUTCDate() !== dia
-    ) {
-        throw new Error(`${campo} no es una fecha válida.`);
-    }
+  if (
+    f.getUTCFullYear() !== y ||
+    f.getUTCMonth() !== m - 1 ||
+    f.getUTCDate() !== d
+  ) {
+    throw new Error(`${campo} no es una fecha válida.`);
+  }
 }
+
+// Solo permite períodos del 1 al 15 o del 16 al último día del mes.
 
 function validarPeriodo(datos) {
-    const idSucursal = Number(datos.id_sucursal);
+  const idSucursal = Number(datos.id_sucursal);
 
-    if (!Number.isInteger(idSucursal) || idSucursal <= 0) {
-        throw new Error(
-            'id_sucursal debe ser un entero positivo.'
-        );
-    }
+  if (!Number.isInteger(idSucursal) || idSucursal <= 0) {
+    throw new Error('id_sucursal debe ser un entero positivo.');
+  }
 
-    validarFecha(datos.periodo_inicio, 'periodo_inicio');
-    validarFecha(datos.periodo_fin, 'periodo_fin');
-    validarFecha(datos.fecha_pago, 'fecha_pago');
+  validarFecha(datos.periodo_inicio, 'periodo_inicio');
+  validarFecha(datos.periodo_fin, 'periodo_fin');
+  validarFecha(datos.fecha_pago, 'fecha_pago');
 
-    if (datos.periodo_inicio > datos.periodo_fin) {
-        throw new Error(
-            'La fecha inicial no puede ser posterior a la fecha final.'
-        );
-    }
+  const inicio = new Date(`${datos.periodo_inicio}T00:00:00Z`);
+  const fin = new Date(`${datos.periodo_fin}T00:00:00Z`);
 
-    return idSucursal;
+  const anio = inicio.getUTCFullYear();
+  const mes = inicio.getUTCMonth();
+  const diaInicio = inicio.getUTCDate();
+  const diaFin = fin.getUTCDate();
+
+  const ultimoDia = new Date(
+    Date.UTC(anio, mes + 1, 0)
+  ).getUTCDate();
+
+  const primeraQuincena =
+    diaInicio === 1 &&
+    diaFin === 15 &&
+    fin.getUTCFullYear() === anio &&
+    fin.getUTCMonth() === mes;
+
+  const segundaQuincena =
+    diaInicio === 16 &&
+    diaFin === ultimoDia &&
+    fin.getUTCFullYear() === anio &&
+    fin.getUTCMonth() === mes;
+
+  if (!primeraQuincena && !segundaQuincena) {
+    throw new Error(
+      'El período debe ser del día 1 al 15 o del 16 al último día del mismo mes.'
+    );
+  }
+
+  if (datos.periodo_inicio > datos.periodo_fin) {
+    throw new Error(
+      'La fecha inicial no puede ser posterior a la fecha final.'
+    );
+  }
+
+  if (datos.fecha_pago < datos.periodo_fin) {
+    throw new Error(
+      'La fecha de pago no puede ser anterior al fin del período.'
+    );
+  }
+
+  return idSucursal;
 }
 
-// GENERAR PLANILLA
+// Genera la planilla y evita períodos superpuestos en la misma sucursal.
 
 async function generarPlanilla(datos) {
-    const idSucursal = validarPeriodo(datos);
+  const idSucursal = validarPeriodo(datos);
+  const pool = await getPool();
 
-    const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
 
-    const transaction = new sql.Transaction(pool);
+  await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
 
-    await transaction.begin(
-        sql.ISOLATION_LEVEL.SERIALIZABLE
+  try {
+    const existente = await new sql.Request(transaction)
+      .input('id_sucursal', sql.Int, idSucursal)
+      .input('periodo_inicio', sql.Date, datos.periodo_inicio)
+      .input('periodo_fin', sql.Date, datos.periodo_fin)
+      .query(`
+        SELECT TOP 1 id_planilla
+        FROM Planilla WITH (UPDLOCK, HOLDLOCK)
+        WHERE id_sucursal = @id_sucursal
+          AND periodo_inicio <= @periodo_fin
+          AND periodo_fin >= @periodo_inicio
+      `);
+
+    if (existente.recordset.length) {
+      const error = new Error(
+        'Ya existe una planilla que se cruza con ese período para esta sucursal.'
+      );
+
+      error.statusCode = 409;
+      throw error;
+    }
+
+    // Solo se incluyen empleados activos de la sucursal.
+
+    const empleadosResult = await new sql.Request(transaction)
+      .input('id_sucursal', sql.Int, idSucursal)
+      .query(`
+        SELECT
+          id_empleado,
+          nombre,
+          apellido,
+          cargo,
+          dui,
+          salario_mensual
+        FROM Empleado
+        WHERE id_sucursal = @id_sucursal
+          AND activo = 1
+        ORDER BY id_empleado
+      `);
+
+    const empleados = empleadosResult.recordset;
+
+    if (!empleados.length) {
+      const error = new Error(
+        'No existen empleados activos para esta sucursal.'
+      );
+
+      error.statusCode = 400;
+      throw error;
+    }
+
+    // Calcula las boletas y el total neto de la planilla.
+
+    const boletas = empleados.map(calcularBoleta);
+
+    const totalNeto = dinero(
+      boletas.reduce((suma, boleta) => suma + boleta.salario_neto, 0)
     );
 
+    const totalBruto = dinero(
+      boletas.reduce((suma, boleta) => suma + boleta.salario_bruto, 0)
+    );
+
+    const insert = await new sql.Request(transaction)
+      .input('id_sucursal', sql.Int, idSucursal)
+      .input('periodo_inicio', sql.Date, datos.periodo_inicio)
+      .input('periodo_fin', sql.Date, datos.periodo_fin)
+      .input('fecha_pago', sql.Date, datos.fecha_pago)
+      .input('total', sql.Decimal(10, 2), totalNeto)
+      .input('boletas_json', sql.NVarChar(sql.MAX), JSON.stringify(boletas))
+      .query(`
+        INSERT INTO Planilla (
+          id_sucursal,
+          periodo_inicio,
+          periodo_fin,
+          fecha_pago,
+          total,
+          boletas_json
+        )
+        OUTPUT INSERTED.id_planilla
+        VALUES (
+          @id_sucursal,
+          @periodo_inicio,
+          @periodo_fin,
+          @fecha_pago,
+          @total,
+          @boletas_json
+        )
+      `);
+
+    const idPlanilla = insert.recordset[0].id_planilla;
+
+    await transaction.commit();
+
+    return {
+      id_planilla: idPlanilla,
+      id_sucursal: idSucursal,
+      periodo_inicio: datos.periodo_inicio,
+      periodo_fin: datos.periodo_fin,
+      fecha_pago: datos.fecha_pago,
+      significado_total: 'Total neto a pagar a los empleados',
+      total_neto_a_pagar: totalNeto,
+      total_salarios_brutos: totalBruto,
+      cantidad_empleados: boletas.length,
+      boletas
+    };
+
+  } catch (error) {
     try {
-        const request = new sql.Request(transaction);
+      await transaction.rollback();
+    } catch (_) {}
 
-        // Evitar que se genere dos veces el mismo período.
-        // SERIALIZABLE ayuda a proteger la comprobación
-        // frente a solicitudes simultáneas.
-
-        const existente = await request
-            .input('id_sucursal', sql.Int, idSucursal)
-            .input('periodo_inicio', sql.Date, datos.periodo_inicio)
-            .input('periodo_fin', sql.Date, datos.periodo_fin)
-            .query(`
-                SELECT id_planilla
-                FROM Planilla WITH (UPDLOCK, HOLDLOCK)
-                WHERE id_sucursal = @id_sucursal
-                  AND periodo_inicio = @periodo_inicio
-                  AND periodo_fin = @periodo_fin
-            `);
-
-        if (existente.recordset.length > 0) {
-            const error = new Error(
-                'Ya se ha generado una planilla para esta sucursal y período.'
-            );
-
-            error.statusCode = 409;
-            throw error;
-        }
-
-        // Consultar empleados incluyendo cargo y DUI.
-
-        const empleadosResult = await new sql.Request(transaction)
-            .input('id_sucursal', sql.Int, idSucursal)
-            .query(`
-                SELECT
-                    id_empleado,
-                    nombre,
-                    apellido,
-                    cargo,
-                    dui,
-                    salario_mensual
-                FROM Empleado
-                WHERE id_sucursal = @id_sucursal
-                ORDER BY id_empleado
-            `);
-
-        const empleados = empleadosResult.recordset;
-
-        if (empleados.length === 0) {
-            const error = new Error(
-                'No existen empleados registrados para esta sucursal.'
-            );
-
-            error.statusCode = 400;
-            throw error;
-        }
-
-        // Calcular las boletas.
-
-        const boletas = empleados.map(calcularBoleta);
-
-        // Total neto: representa el dinero que reciben
-        // los empleados después de las deducciones.
-
-        const totalNeto = dinero(
-            boletas.reduce(
-                (suma, boleta) => suma + boleta.salario_neto,
-                0
-            )
-        );
-
-        // Total bruto: suma de salarios antes de deducciones.
-
-        const totalBruto = dinero(
-            boletas.reduce(
-                (suma, boleta) => suma + boleta.salario_bruto,
-                0
-            )
-        );
-
-        // Promedio neto por empleado.
-
-        const promedioNeto = dinero(
-            totalNeto / boletas.length
-        );
-
-        // Insertar planilla.
-
-        const resultado = await new sql.Request(transaction)
-
-            .input('id_sucursal', sql.Int, idSucursal)
-
-            .input('periodo_inicio', sql.Date, datos.periodo_inicio)
-
-            .input('periodo_fin', sql.Date, datos.periodo_fin)
-
-            .input('fecha_pago', sql.Date, datos.fecha_pago)
-
-            .input('total', sql.Decimal(10, 2), totalNeto)
-
-            .input(
-                'boletas_json',
-                sql.NVarChar(sql.MAX),
-                JSON.stringify(boletas)
-            )
-
-            .query(`
-                INSERT INTO Planilla (
-                    id_sucursal,
-                    periodo_inicio,
-                    periodo_fin,
-                    fecha_pago,
-                    total,
-                    boletas_json
-                )
-
-                OUTPUT INSERTED.id_planilla
-
-                VALUES (
-                    @id_sucursal,
-                    @periodo_inicio,
-                    @periodo_fin,
-                    @fecha_pago,
-                    @total,
-                    @boletas_json
-                )
-            `);
-
-        await transaction.commit();
-
-        return {
-            id_planilla: resultado.recordset[0].id_planilla,
-
-            id_sucursal: idSucursal,
-
-            periodo_inicio: datos.periodo_inicio,
-
-            periodo_fin: datos.periodo_fin,
-
-            fecha_pago: datos.fecha_pago,
-
-            significado_total: 'Total neto a pagar a los empleados',
-
-            total_neto_a_pagar: totalNeto,
-
-            total_salarios_brutos: totalBruto,
-
-            promedio_neto_por_empleado: promedioNeto,
-
-            cantidad_empleados: boletas.length,
-
-            boletas
-        };
-
-    } catch (error) {
-        await transaction.rollback();
-
-        if (error.statusCode) {
-            throw error;
-        }
-
-        // Error por índice único o duplicado.
-        if (error.number === 2601 || error.number === 2627) {
-            const duplicado = new Error(
-                'Ya se ha generado una planilla para esta sucursal y período.'
-            );
-
-            duplicado.statusCode = 409;
-            throw duplicado;
-        }
-
-        throw error;
+    if (error.statusCode) {
+      throw error;
     }
+
+    if (error.number === 2601 || error.number === 2627) {
+      const nuevoError = new Error(
+        'Ya existe una planilla para ese período.'
+      );
+
+      nuevoError.statusCode = 409;
+      throw nuevoError;
+    }
+
+    throw error;
+  }
 }
 
-// CONSULTAR PLANILLAS
+// Obtiene las planillas, opcionalmente filtradas por sucursal.
 
 async function obtenerPlanillas(idSucursal) {
-    const pool = await getPool();
+  const pool = await getPool();
+  const request = pool.request();
 
-    const request = pool.request();
+  let query = `
+    SELECT
+      id_planilla,
+      id_sucursal,
+      periodo_inicio,
+      periodo_fin,
+      fecha_pago,
+      total,
+      boletas_json
+    FROM Planilla
+  `;
 
-    let consulta = `
-        SELECT
-            id_planilla,
-            id_sucursal,
-            periodo_inicio,
-            periodo_fin,
-            fecha_pago,
-            total,
-            boletas_json
-        FROM Planilla
-    `;
+  if (idSucursal !== undefined) {
+    const id = Number(idSucursal);
 
-    if (idSucursal !== undefined) {
-        const id = Number(idSucursal);
-
-        if (!Number.isInteger(id) || id <= 0) {
-            throw new Error(
-                'id_sucursal debe ser un entero positivo.'
-            );
-        }
-
-        request.input('id_sucursal', sql.Int, id);
-
-        consulta += `
-            WHERE id_sucursal = @id_sucursal
-        `;
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new Error(
+        'id_sucursal debe ser un entero positivo.'
+      );
     }
 
-    consulta += `
-        ORDER BY fecha_pago DESC, id_planilla DESC
-    `;
+    request.input('id_sucursal', sql.Int, id);
+    query += ' WHERE id_sucursal = @id_sucursal';
+  }
 
-    const resultado = await request.query(consulta);
+  query += ' ORDER BY fecha_pago DESC, id_planilla DESC';
 
-    return resultado.recordset.map(fila => ({
-        ...fila,
+  const result = await request.query(query);
 
-        boletas: fila.boletas_json
-            ? JSON.parse(fila.boletas_json)
-            : []
-    }));
+  return result.recordset.map(row => ({
+    ...row,
+    boletas: row.boletas_json
+      ? JSON.parse(row.boletas_json)
+      : []
+  }));
 }
 
-// EXPORTAR FUNCIONES
+// Busca una boleta dentro de una planilla ya generada.
+
+async function obtenerBoletaIndividual(idPlanilla, idEmpleado) {
+  const planillaId = Number(idPlanilla);
+  const empleadoId = Number(idEmpleado);
+
+  if (
+    !Number.isInteger(planillaId) ||
+    planillaId <= 0 ||
+    !Number.isInteger(empleadoId) ||
+    empleadoId <= 0
+  ) {
+    const error = new Error(
+      'Los identificadores de planilla y empleado deben ser enteros positivos.'
+    );
+
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const pool = await getPool();
+
+  const result = await pool.request()
+    .input('id_planilla', sql.Int, planillaId)
+    .query(`
+      SELECT
+        id_planilla,
+        id_sucursal,
+        periodo_inicio,
+        periodo_fin,
+        fecha_pago,
+        total,
+        boletas_json
+      FROM Planilla
+      WHERE id_planilla = @id_planilla
+    `);
+
+  if (!result.recordset.length) {
+    const error = new Error(
+      'La planilla solicitada no existe.'
+    );
+
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const row = result.recordset[0];
+
+  const boletas = row.boletas_json
+    ? JSON.parse(row.boletas_json)
+    : [];
+
+  const boleta = boletas.find(
+    b => Number(b.id_empleado) === empleadoId
+  );
+
+  if (!boleta) {
+    const error = new Error(
+      'El empleado no tiene una boleta dentro de esta planilla.'
+    );
+
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    id_planilla: row.id_planilla,
+    id_sucursal: row.id_sucursal,
+    periodo_inicio: row.periodo_inicio,
+    periodo_fin: row.periodo_fin,
+    fecha_pago: row.fecha_pago,
+    boleta
+  };
+}
 
 module.exports = {
     TASAS,
@@ -423,6 +443,8 @@ module.exports = {
     calcularAFP,
     calcularISRQuincenal,
     calcularBoleta,
+    validarPeriodo,
     generarPlanilla,
-    obtenerPlanillas
+    obtenerPlanillas,
+    obtenerBoletaIndividual
 };
