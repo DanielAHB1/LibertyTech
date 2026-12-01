@@ -1,5 +1,17 @@
 const { getPool, sql } = require('../config/db');
 
+const esNumeroNoNegativo = (valor) => {
+    if (valor === undefined || valor === null || valor === '' || typeof valor === 'boolean') return false;
+    const num = Number(valor);
+    return Number.isFinite(num) && num >= 0;
+};
+
+const esNumeroPositivo = (valor) => {
+    if (valor === undefined || valor === null || valor === '' || typeof valor === 'boolean') return false;
+    const num = Number(valor);
+    return Number.isFinite(num) && num > 0;
+};
+
 class Inventariorecetas {
 
     async descontarporventa(productosVendidos, externalTransaction = null, referenciaVenta = 'Venta POS') {
@@ -19,7 +31,7 @@ class Inventariorecetas {
                 const productoId = Number(producto.productoId);
                 const cantidadVendida = Number(producto.cantidad);
 
-                if (!Number.isInteger(productoId) || productoId <= 0 || Number.isNaN(cantidadVendida) || cantidadVendida <= 0) {
+                if (!Number.isInteger(productoId) || productoId <= 0 || !esNumeroPositivo(cantidadVendida)) {
                     throw new Error(`Producto de venta invalido: productoId=${producto.productoId}, cantidad=${producto.cantidad}`);
                 }
 
@@ -48,7 +60,14 @@ class Inventariorecetas {
                     reqReceta.input('idProductoElaborado', sql.Int, prodBD.id_producto);
 
                     const recetaResult = await reqReceta.query(`
-                        SELECT r.id_insumo, r.cantidad_requerida, i.nombre AS insumo_nombre, i.unidad
+                        SELECT
+                            r.id_insumo,
+                            r.cantidad_requerida,
+                            i.nombre AS insumo_nombre,
+                            i.unidad,
+                            i.tipo AS insumo_tipo,
+                            i.id_sucursal AS insumo_sucursal,
+                            i.activo AS insumo_activo
                         FROM Recetas r
                         INNER JOIN Productos i ON i.id_producto = r.id_insumo
                         WHERE r.id_producto_elaborado = @idProductoElaborado
@@ -61,6 +80,19 @@ class Inventariorecetas {
                     const ingredientesAplicados = [];
 
                     for (const ing of recetaResult.recordset) {
+                        if (!ing.insumo_activo) {
+                            throw new Error(`El ingrediente "${ing.insumo_nombre}" de la receta de "${prodBD.nombre}" está desactivado`);
+                        }
+                        if (String(ing.insumo_tipo || '').toUpperCase() !== 'INSUMO') {
+                            throw new Error(`El ingrediente "${ing.insumo_nombre}" en la receta de "${prodBD.nombre}" no es de tipo INSUMO`);
+                        }
+                        if (Number(ing.insumo_sucursal) !== Number(prodBD.id_sucursal)) {
+                            throw new Error(`El ingrediente "${ing.insumo_nombre}" pertenece a otra sucursal distinta a "${prodBD.nombre}"`);
+                        }
+                        if (!esNumeroPositivo(ing.cantidad_requerida)) {
+                            throw new Error(`La cantidad requerida del ingrediente "${ing.insumo_nombre}" en "${prodBD.nombre}" es inválida`);
+                        }
+
                         const totalCantvendida = Number(ing.cantidad_requerida) * cantidadVendida;
                         const acumuladoActual = descuentosProductos.get(ing.id_insumo) || 0;
 
@@ -326,18 +358,37 @@ class Inventariorecetas {
     }
 
     async crearInsumo(datos) {
-        const { id_sucursal, nombre, unidad, costo_unitario, stock_actual, stock_minimo } = datos;
+        const {
+            id_sucursal = 1,
+            nombre,
+            unidad,
+            costo_unitario = 0,
+            stock_actual = 0,
+            stock_minimo = 0
+        } = datos;
+
+        const sucursalId = Number(id_sucursal);
+        if (!Number.isInteger(sucursalId) || sucursalId <= 0) {
+            throw new Error('id_sucursal debe ser un número entero positivo.');
+        }
+        if (
+            !esNumeroNoNegativo(costo_unitario) ||
+            !esNumeroNoNegativo(stock_actual) ||
+            !esNumeroNoNegativo(stock_minimo)
+        ) {
+            throw new Error('Costo unitario, stock actual y stock mínimo deben ser números finitos mayores o iguales a 0.');
+        }
+
         const pool = await getPool();
-        const sucursalId = Number(id_sucursal || 1);
-        const stockInicial = Number(stock_actual || 0);
+        const stockInicial = Number(stock_actual);
 
         const result = await pool.request()
             .input('id_sucursal', sql.Int, sucursalId)
             .input('nombre', sql.NVarChar(120), String(nombre).trim())
             .input('unidad', sql.NVarChar(15), unidad)
-            .input('costo_unitario', sql.Decimal(10, 4), Number(costo_unitario || 0))
+            .input('costo_unitario', sql.Decimal(10, 4), Number(Number(costo_unitario).toFixed(4)))
             .input('stock_actual', sql.Decimal(12, 3), stockInicial)
-            .input('stock_minimo', sql.Decimal(12, 3), Number(stock_minimo || 0))
+            .input('stock_minimo', sql.Decimal(12, 3), Number(stock_minimo))
             .query(`
                 INSERT INTO Productos (id_sucursal, nombre, tipo, precio, unidad, costo_unitario, stock_actual, stock_minimo, activo)
                 OUTPUT INSERTED.*
@@ -412,11 +463,19 @@ class Inventariorecetas {
 
     async guardarInsumoreceta(datos) {
         const { id_producto_elaborado, id_insumo, cantidad_requerida } = datos;
+        if (
+            !Number.isInteger(Number(id_producto_elaborado)) || Number(id_producto_elaborado) <= 0 ||
+            !Number.isInteger(Number(id_insumo)) || Number(id_insumo) <= 0 ||
+            !esNumeroPositivo(cantidad_requerida)
+        ) {
+            throw new Error('Los IDs de producto/insumo y la cantidad requerida deben ser números finitos mayores a 0.');
+        }
+
         const pool = await getPool();
 
         const validacion = await pool.request()
-            .input('id_producto_elaborado', sql.Int, id_producto_elaborado)
-            .input('id_insumo', sql.Int, id_insumo)
+            .input('id_producto_elaborado', sql.Int, Number(id_producto_elaborado))
+            .input('id_insumo', sql.Int, Number(id_insumo))
             .query(`
                 SELECT id_producto, id_sucursal, tipo, nombre, activo
                 FROM Productos
@@ -452,9 +511,9 @@ class Inventariorecetas {
         }
 
         await pool.request()
-            .input('id_producto_elaborado', sql.Int, id_producto_elaborado)
-            .input('id_insumo', sql.Int, id_insumo)
-            .input('cantidad_requerida', sql.Decimal(12, 3), cantidad_requerida)
+            .input('id_producto_elaborado', sql.Int, Number(id_producto_elaborado))
+            .input('id_insumo', sql.Int, Number(id_insumo))
+            .input('cantidad_requerida', sql.Decimal(12, 3), Number(cantidad_requerida))
             .query(`
                 IF EXISTS (
                     SELECT 1 FROM Recetas

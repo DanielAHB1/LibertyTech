@@ -2,6 +2,12 @@ const { getPool, sql } = require('../config/db');
 
 const TIPOS_VALIDOS = ['INSUMO', 'ELABORADO', 'REVENTA'];
 
+const esNumeroNoNegativo = (valor) => {
+  if (valor === undefined || valor === null || valor === '' || typeof valor === 'boolean') return false;
+  const num = Number(valor);
+  return Number.isFinite(num) && num >= 0;
+};
+
 const listarProductosVenta = async (req, res) => {
   const idSucursal = Number(req.query.id_sucursal ?? 1);
   const incluirTodos = String(req.query.todos || '') === '1';
@@ -59,14 +65,22 @@ const crearProducto = async (req, res) => {
     return res.status(400).json({ ok: false, mensaje: 'El tipo debe ser INSUMO, ELABORADO o REVENTA.' });
   }
 
-  const precioNum = tipoNorm === 'INSUMO' ? 0 : Number(precio);
-  const costoNum = Number(Number(costo_unitario || 0).toFixed(4));
-  const stockActNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_actual || 0);
-  const stockMinNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_minimo || 0);
-
-  if (precioNum < 0 || costoNum < 0 || stockActNum < 0 || stockMinNum < 0) {
-    return res.status(400).json({ ok: false, mensaje: 'Los valores numéricos no pueden ser negativos.' });
+  if (
+    !esNumeroNoNegativo(precio) ||
+    !esNumeroNoNegativo(costo_unitario) ||
+    !esNumeroNoNegativo(stock_actual) ||
+    !esNumeroNoNegativo(stock_minimo)
+  ) {
+    return res.status(400).json({
+      ok: false,
+      mensaje: 'Precio, costo unitario, stock actual y stock mínimo deben ser números finitos mayores o iguales a 0.',
+    });
   }
+
+  const precioNum = tipoNorm === 'INSUMO' ? 0 : Number(precio);
+  const costoNum = Number(Number(costo_unitario).toFixed(4));
+  const stockActNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_actual);
+  const stockMinNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_minimo);
 
   let transaction;
   try {
@@ -139,14 +153,22 @@ const actualizarProducto = async (req, res) => {
     return res.status(400).json({ ok: false, mensaje: 'El tipo debe ser INSUMO, ELABORADO o REVENTA.' });
   }
 
-  const precioNum = tipoNorm === 'INSUMO' ? 0 : Number(precio);
-  const costoNum = Number(Number(costo_unitario || 0).toFixed(4));
-  const stockActNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_actual || 0);
-  const stockMinNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_minimo || 0);
-
-  if (precioNum < 0 || costoNum < 0 || stockActNum < 0 || stockMinNum < 0) {
-    return res.status(400).json({ ok: false, mensaje: 'Los valores numéricos no pueden ser negativos.' });
+  if (
+    !esNumeroNoNegativo(precio) ||
+    !esNumeroNoNegativo(costo_unitario) ||
+    !esNumeroNoNegativo(stock_actual) ||
+    !esNumeroNoNegativo(stock_minimo)
+  ) {
+    return res.status(400).json({
+      ok: false,
+      mensaje: 'Precio, costo unitario, stock actual y stock mínimo deben ser números finitos mayores o iguales a 0.',
+    });
   }
+
+  const precioNum = tipoNorm === 'INSUMO' ? 0 : Number(precio);
+  const costoNum = Number(Number(costo_unitario).toFixed(4));
+  const stockActNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_actual);
+  const stockMinNum = tipoNorm === 'ELABORADO' ? 0 : Number(stock_minimo);
 
   let transaction;
   try {
@@ -168,6 +190,26 @@ const actualizarProducto = async (req, res) => {
     }
 
     const actual = actualRes.recordset[0];
+    const tipoActual = String(actual.tipo || '').toUpperCase();
+
+    if (tipoNorm !== tipoActual) {
+      const recetaCheck = await new sql.Request(transaction)
+        .input('id_producto', sql.Int, idProducto)
+        .query(`
+          SELECT TOP 1 id_receta
+          FROM Recetas
+          WHERE id_producto_elaborado = @id_producto OR id_insumo = @id_producto
+        `);
+
+      if (recetaCheck.recordset.length > 0) {
+        await transaction.rollback();
+        return res.status(400).json({
+          ok: false,
+          mensaje: 'No se puede cambiar el tipo de un producto o insumo que está asociado a una receta.',
+        });
+      }
+    }
+
     const stockAnterior = Number(actual.stock_actual);
 
     const updateRes = await new sql.Request(transaction)
@@ -222,7 +264,11 @@ const cambiarEstadoProducto = async (req, res) => {
     return res.status(400).json({ ok: false, mensaje: 'ID de producto inválido.' });
   }
 
-  const activoBit = req.body?.activo ? 1 : 0;
+  if (typeof req.body?.activo !== 'boolean') {
+    return res.status(400).json({ ok: false, mensaje: 'El campo "activo" debe ser booleano (true/false).' });
+  }
+
+  const activoBit = req.body.activo ? 1 : 0;
 
   try {
     const pool = await getPool();
