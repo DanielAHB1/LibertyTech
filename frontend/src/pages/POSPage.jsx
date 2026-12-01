@@ -9,7 +9,7 @@ import ComprobanteVenta from "../components/pos/ComprobanteVenta";
 import "./POSPage.css";
 
 // Se activará después de probar Login, ventas e inventario.
-const REGISTRO_VENTAS_HABILITADO = false;
+const REGISTRO_VENTAS_HABILITADO = true;
 
 function POSContenido({ idSucursal, idEmpleado }) {
   const [productos, setProductos] = useState([]);
