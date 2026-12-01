@@ -43,6 +43,9 @@ CREATE TABLE Empleado (
         CHECK (salario_mensual >= 0),
     activo BIT NOT NULL
         CONSTRAINT DF_Empleado_activo DEFAULT (1),
+    -- Un empleado eliminado se oculta del sistema, pero se conserva para el historial.
+    eliminado BIT NOT NULL
+        CONSTRAINT DF_Empleado_eliminado DEFAULT (0),
     CONSTRAINT FK_Empleado_Sucursal
         FOREIGN KEY (id_sucursal)
         REFERENCES Sucursal(id_sucursal)

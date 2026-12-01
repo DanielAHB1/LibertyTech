@@ -111,6 +111,7 @@ class EmpleadosController {
         FROM Empleado e
         INNER JOIN Sucursal s
           ON e.id_sucursal = s.id_sucursal
+        WHERE e.eliminado = 0
         ORDER BY e.id_empleado
       `);
 
@@ -157,6 +158,7 @@ class EmpleadosController {
           INNER JOIN Sucursal s
             ON e.id_sucursal = s.id_sucursal
           WHERE e.id_empleado = @id
+            AND e.eliminado = 0
         `);
 
       if (!resultado.recordset.length) {
@@ -205,7 +207,7 @@ class EmpleadosController {
       const duiExistente = await pool.request()
         .input('dui', sql.NVarChar(10), datos.dui)
         .query(`
-          SELECT id_empleado
+          SELECT id_empleado, eliminado
           FROM Empleado
           WHERE dui = @dui
         `);
@@ -213,7 +215,9 @@ class EmpleadosController {
       if (duiExistente.recordset.length) {
         return res.status(409).json({
           ok: false,
-          mensaje: 'Ya existe un empleado registrado con ese DUI.'
+          mensaje: duiExistente.recordset[0].eliminado
+            ? 'Ese DUI pertenece a un empleado eliminado; su registro se conserva por el historial.'
+            : 'Ya existe un empleado registrado con ese DUI.'
         });
       }
 
@@ -286,6 +290,7 @@ class EmpleadosController {
           SELECT id_empleado
           FROM Empleado
           WHERE id_empleado = @id
+            AND eliminado = 0
         `);
 
       if (!existe.recordset.length) {
@@ -393,7 +398,8 @@ class EmpleadosController {
         .query(`
           UPDATE Empleado
           SET activo = @activo
-          WHERE id_empleado = @id;
+          WHERE id_empleado = @id
+            AND eliminado = 0;
 
           SELECT @@ROWCOUNT AS afectados;
         `);
@@ -416,15 +422,68 @@ class EmpleadosController {
     }
   }
 
-  // Mantiene la ruta DELETE, pero desactiva para conservar el historial.
-  
-  async eliminar(req, res) {
-    req.body = {
-      ...(req.body || {}),
-      activo: false
-    };
+  // Elimina al empleado del sistema: lo oculta, lo desactiva y borra su usuario.
+  // La fila se conserva para que ventas, cajas y planillas sigan a su nombre.
 
-    return this.cambiarEstado(req, res);
+  async eliminar(req, res) {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        ok: false,
+        mensaje: 'El ID del empleado no es válido.'
+      });
+    }
+
+    if (req.usuario && Number(req.usuario.id_empleado) === id) {
+      return res.status(400).json({
+        ok: false,
+        mensaje: 'No puedes eliminar tu propio usuario.'
+      });
+    }
+
+    let transaccion;
+    try {
+      const pool = await getPool();
+      transaccion = new sql.Transaction(pool);
+      await transaccion.begin();
+
+      const resultado = await new sql.Request(transaccion)
+        .input('id', sql.Int, id)
+        .query(`
+          UPDATE Empleado
+          SET activo = 0, eliminado = 1
+          WHERE id_empleado = @id
+            AND eliminado = 0;
+
+          SELECT @@ROWCOUNT AS afectados;
+        `);
+
+      if (!resultado.recordset[0].afectados) {
+        await transaccion.rollback();
+        return res.status(404).json({
+          ok: false,
+          mensaje: 'El empleado no existe.'
+        });
+      }
+
+      await new sql.Request(transaccion)
+        .input('id', sql.Int, id)
+        .query('DELETE FROM Usuario WHERE id_empleado = @id;');
+
+      await transaccion.commit();
+
+      return res.status(200).json({
+        ok: true,
+        mensaje: 'Empleado eliminado. Sus ventas, cajas y planillas se conservan a su nombre.'
+      });
+
+    } catch (error) {
+      if (transaccion) {
+        await transaccion.rollback().catch(() => {});
+      }
+      return responderError(res, error, 'eliminar empleado');
+    }
   }
 }
 

@@ -40,7 +40,7 @@ app.get('/api/prueba', verificarToken, permitirRoles('GERENTE'), async (req, res
 });
 
 app.use('/api/caja', cajaRoutes);
-app.use('/api/ventas', verificarToken, permitirRoles('GERENTE', 'CAJERO'), VentasRoutes); // requiere sesión iniciada
+app.use('/api/ventas', verificarToken, VentasRoutes); // requiere sesión; los roles se validan en cada ruta
 app.use('/api/inventario', InventarioRoutes);
 app.use('/api/productos', productosRoutes);
 app.use('/api/nomina', verificarToken, permitirRoles('GERENTE'), nominaRoutes); // solo gerente
