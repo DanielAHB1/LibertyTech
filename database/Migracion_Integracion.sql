@@ -1,3 +1,14 @@
+
+-- Opciones requeridas para indices filtrados.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+
 -- Actualiza instalaciones antiguas sin recrear la base ni borrar información.
 USE LibertyTech;
 GO
