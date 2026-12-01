@@ -1,0 +1,180 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+/* Identidad visual del módulo POS */
+.pos-page {
+  --pos-bg: #f3ede3;
+  --pos-surface: #dccab3;
+  --pos-ink: #4a3326;
+  --pos-primary: #5b1e2d;
+  --pos-accent: #c76a4a;
+  --pos-muted: rgba(74, 51, 38, 0.72);
+
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 48px 5%;
+  background-color: var(--pos-bg);
+  color: var(--pos-ink);
+  font-family: "DM Sans", sans-serif;
+}
+
+/* Encabezado principal del punto de venta */
+.pos-page__header {
+  max-width: 850px;
+  margin: 0 auto 40px;
+}
+
+.pos-page__eyebrow {
+  margin: 0 0 12px;
+  color: var(--pos-primary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.pos-page__title {
+  margin: 0 0 16px;
+  color: var(--pos-ink);
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -2px;
+}
+
+.pos-page__description {
+  margin: 0;
+  color: var(--pos-muted);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+/* Adaptación para pantallas pequeñas */
+@media (max-width: 768px) {
+  .pos-page {
+    padding: 32px 20px;
+  }
+
+  .pos-page__title {
+    letter-spacing: -1px;
+  }
+}
+
+/* Contenedor principal del catálogo */
+.pos-catalogo {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* Organiza los productos en cuatro columnas */
+.pos-productos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+
+/* Tres columnas en pantallas medianas */
+@media (max-width: 1100px) {
+  .pos-productos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Dos columnas en tabletas */
+@media (max-width: 760px) {
+  .pos-productos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Una columna en celulares pequeños */
+@media (max-width: 480px) {
+  .pos-productos {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Distribuye el catálogo y el pedido en proporción 70/30. */
+@media (min-width: 1101px) {
+  .pos-page {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+
+  /* El encabezado ocupa el ancho completo. */
+  .pos-page__header {
+    grid-column: 1 / -1;
+  }
+
+  /* Permite que el catálogo aproveche toda su columna. */
+  .pos-catalogo {
+    grid-column: 1;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    min-width: 0;
+  }
+
+  /* Ubica el pedido y el cobro en la columna derecha. */
+  .pos-venta {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  /* Evita espacio adicional sobre el resumen del pedido. */
+  .pos-venta .pos-pedido {
+    margin-top: 0;
+  }
+
+  /* Mantiene dos tarjetas cuando el espacio es limitado. */
+  .pos-page .pos-productos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Muestra tres tarjetas cuando la pantalla es suficientemente ancha. */
+@media (min-width: 1450px) {
+  .pos-page .pos-productos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Identifica visualmente el estado de caja del POS. */
+.pos-page__caja {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  margin: 18px 0 0;
+  padding: 10px 16px;
+  border: 1px solid #dccab3;
+  border-radius: 999px;
+  background: #f3ede3;
+  color: #4a3326;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Punto de color que indica si la caja está disponible. */
+.pos-page__caja::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #dccab3;
+}
+
+.pos-page__caja--abierta::before {
+  background: #c76a4a;
+}
+
+.pos-page__caja--cerrada::before,
+.pos-page__caja--error::before {
+  background: #5b1e2d;
+}

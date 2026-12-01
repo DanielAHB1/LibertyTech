@@ -1,0 +1,197 @@
+
+/* Contenedor principal del formulario. */
+.pos-cobro {
+  margin-top: 22px;
+  padding: 28px;
+  min-width: 0;
+  border: 1px solid #dccab3;
+  border-radius: 28px;
+  background: #f3ede3;
+  color: #4a3326;
+  font-family: "DM Sans", sans-serif;
+}
+
+.pos-cobro h2 {
+  margin: 0 0 24px;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Destaca el importe total del pedido. */
+.pos-cobro__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid #dccab3;
+  border-bottom: 1px solid #dccab3;
+}
+
+.pos-cobro__total span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pos-cobro__total strong {
+  color: #5b1e2d;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+/* Identifica si el pedido está listo para cobrar. */
+.pos-cobro__estado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 22px;
+  padding: 14px 16px;
+  border: 1px solid #dccab3;
+  border-radius: 14px;
+  background: #faf7f2;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pos-cobro__estado::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #c76a4a;
+}
+
+.pos-cobro__estado--pendiente::before {
+  background: #5b1e2d;
+}
+
+/* Ordena las etiquetas y los campos. */
+.pos-cobro__form label {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pos-cobro select,
+.pos-cobro input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #dccab3;
+  border-radius: 14px;
+  background: #faf7f2;
+  color: #4a3326;
+  font-family: "DM Sans", sans-serif;
+  font-size: 15px;
+}
+
+.pos-cobro select:focus-visible,
+.pos-cobro input:focus-visible {
+  border-color: #c76a4a;
+  outline: 2px solid #c76a4a;
+  outline-offset: 2px;
+}
+
+/* Separa los datos fiscales del CCF. */
+.pos-cobro__cliente {
+  margin-top: 22px;
+  padding-top: 8px;
+  border-top: 1px solid #dccab3;
+}
+
+/* Botones principales del cobro. */
+.pos-cobro__revisar,
+.pos-cobro__confirmar {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 24px;
+  padding: 12px 18px;
+  border: 1px solid #5b1e2d;
+  border-radius: 999px;
+  background: #5b1e2d;
+  color: #f3ede3;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pos-cobro__revisar:not(:disabled) {
+  cursor: pointer;
+}
+
+.pos-cobro__revisar:not(:disabled):hover {
+  background: #4a3326;
+  border-color: #4a3326;
+}
+
+.pos-cobro__revisar:focus-visible {
+  outline: 2px solid #c76a4a;
+  outline-offset: 3px;
+}
+
+/* Distingue los botones deshabilitados. */
+.pos-cobro__revisar:disabled,
+.pos-cobro__confirmar:disabled {
+  border-color: #dccab3;
+  background: #e7ded2;
+  color: rgba(74, 51, 38, 0.55);
+  cursor: not-allowed;
+}
+
+/* Presenta el resultado de la revisión. */
+.pos-cobro__revision {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #dccab3;
+  border-radius: 18px;
+  background: #faf7f2;
+}
+
+.pos-cobro__revision strong {
+  color: #5b1e2d;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 15px;
+}
+
+.pos-cobro__revision p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pos-cobro__revision small {
+  display: block;
+  margin-top: 14px;
+  color: rgba(74, 51, 38, 0.72);
+  line-height: 1.5;
+}
+
+/* Explica por qué todavía no se registra la venta. */
+.pos-cobro__aviso {
+  margin: 12px 0 0;
+  color: rgba(74, 51, 38, 0.72);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Adapta el formulario a pantallas pequeñas. */
+@media (max-width: 600px) {
+  .pos-cobro {
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+
+  .pos-cobro__total strong {
+    font-size: 22px;
+  }
+}
