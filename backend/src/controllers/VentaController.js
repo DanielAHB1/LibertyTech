@@ -318,8 +318,8 @@ const registrarVenta = async (req, res) => {
 
     for (const [id_producto, cantidad] of carritoConsolidado.entries()) {
       const prodRes = await new sql.Request(transaction)
-        .input("id_producto", sql.Int, item.id_producto)
-        .input("id_sucursal", sql.Int, id_sucursal).query(`
+        .input("id_producto", sql.Int, id_producto)
+        .input("id_sucursal", sql.Int, Number(id_sucursal)).query(`
           select id_producto, nombre, tipo, precio, activo 
           from Productos 
           where id_producto = @id_producto and id_sucursal = @id_sucursal
