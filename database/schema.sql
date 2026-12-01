@@ -139,3 +139,25 @@ CREATE TABLE Recetas (
     CONSTRAINT FK_Recetas_Insumo FOREIGN KEY (id_insumo) REFERENCES Productos(id_producto)
 );
 GO
+
+-- Usuarios del sistema (login). El rol se toma del cargo del empleado.
+CREATE TABLE Usuario (
+    id_usuario INT IDENTITY(1,1) PRIMARY KEY,
+    id_empleado INT NOT NULL UNIQUE,
+    usuario NVARCHAR(50) NOT NULL UNIQUE,
+    clave_hash NVARCHAR(255) NOT NULL,
+    activo BIT NOT NULL DEFAULT 1,
+    CONSTRAINT FK_Usuario_Empleado FOREIGN KEY (id_empleado) REFERENCES Empleado(id_empleado)
+);
+GO
+
+ALTER TABLE Caja
+ADD efectivo_reportado DECIMAL(10, 2) NULL,
+    tarjeta_reportada DECIMAL(10, 2) NULL,
+    bitcoin_reportado DECIMAL(10, 2) NULL;
+GO
+
+CREATE UNIQUE INDEX UX_Caja_Abierta_Por_Sucursal
+ON Caja (id_sucursal)
+WHERE estado = 'ABIERTA';
+GO

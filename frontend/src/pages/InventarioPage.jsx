@@ -85,23 +85,59 @@ const InventarioPage = () => {
     };
   }, []);
 
-  // Cálculo derivado de Stock Mínimo con useMemo
+  // Filtrado estricto por sucursal activa
+  const insumosSucursal = useMemo(
+    () =>
+      insumos.filter(
+        (ins) => ins.id_sucursal == null || Number(ins.id_sucursal) === Number(sucursalActiva)
+      ),
+    [insumos, sucursalActiva]
+  );
+
+  const reventaSucursal = useMemo(
+    () =>
+      productosReventa.filter(
+        (rev) => rev.id_sucursal == null || Number(rev.id_sucursal) === Number(sucursalActiva)
+      ),
+    [productosReventa, sucursalActiva]
+  );
+
+  const elaboradosSucursal = useMemo(
+    () =>
+      elaborados.filter(
+        (elab) => elab.id_sucursal == null || Number(elab.id_sucursal) === Number(sucursalActiva)
+      ),
+    [elaborados, sucursalActiva]
+  );
+
+  // Cálculo derivado de Stock Mínimo filtrado por la sucursal activa
   const alertasVisuales = useMemo(() => {
-    const inventarioCompleto = [
-      ...insumos.map((item) => ({ ...item, tipo: 'INSUMO' })),
-      ...productosReventa.map((item) => ({ ...item, tipo: 'REVENTA' })),
+    const inventarioSucursal = [
+      ...insumosSucursal.map((item) => ({ ...item, tipo: 'INSUMO' })),
+      ...reventaSucursal.map((item) => ({ ...item, tipo: 'REVENTA' })),
     ];
 
-    const criticos = inventarioCompleto.filter(
+    const criticos = inventarioSucursal.filter(
       (item) => Number(item.stock_actual) <= Number(item.stock_minimo)
     );
 
-    if (criticos.length === 0 && insumos.length === 0 && alertasBackend.length > 0) {
-      return alertasBackend;
+    if (criticos.length === 0 && inventarioSucursal.length === 0 && alertasBackend.length > 0) {
+      return alertasBackend.filter(
+        (alerta) =>
+          alerta.id_sucursal == null || Number(alerta.id_sucursal) === Number(sucursalActiva)
+      );
     }
 
     return criticos;
-  }, [insumos, productosReventa, alertasBackend]);
+  }, [insumosSucursal, reventaSucursal, alertasBackend, sucursalActiva]);
+
+  // Cambiar de sucursal limpiando selección previa de receta
+  const handleCambiarSucursal = (nuevaSucursal) => {
+    setSucursalActiva(nuevaSucursal);
+    setProductoSeleccionado('');
+    setRecetaActual([]);
+    setIngredienteForm({ id_insumo: '', cantidad_requerida: '' });
+  };
 
   // Recarga manual desde el botón o después de guardar un insumo
   const cargarTodoElInventario = async () => {
@@ -128,6 +164,7 @@ const InventarioPage = () => {
   // Consultar receta al elegir un producto del menú
   const handleSeleccionarProducto = async (idProducto) => {
     setProductoSeleccionado(idProducto);
+    setIngredienteForm({ id_insumo: '', cantidad_requerida: '' });
     if (!idProducto) {
       setRecetaActual([]);
       return;
@@ -144,7 +181,7 @@ const InventarioPage = () => {
     }
   };
 
-  // Registrar nuevo insumo base
+  // Registrar nuevo insumo base (preservando 4 decimales en costo_unitario)
   const handleCrearInsumo = async (e) => {
     e.preventDefault();
     setMensajeError('');
@@ -157,11 +194,13 @@ const InventarioPage = () => {
 
     setGuardandoInsumo(true);
     try {
+      const costoCuatroDecimales = Number(Number(nuevoInsumo.costo_unitario || 0).toFixed(4));
+
       const payload = {
         id_sucursal: Number(sucursalActiva),
         nombre: nuevoInsumo.nombre.trim(),
         unidad: nuevoInsumo.unidad,
-        costo_unitario: Number(nuevoInsumo.costo_unitario || 0),
+        costo_unitario: costoCuatroDecimales,
         stock_actual: Number(nuevoInsumo.stock_actual || 0),
         stock_minimo: Number(nuevoInsumo.stock_minimo || 0),
       };
@@ -185,7 +224,7 @@ const InventarioPage = () => {
     }
   };
 
-  // Vincular o actualizar ingrediente en la receta
+  // Vincular o actualizar ingrediente en la receta (validando misma sucursal)
   const handleGuardarIngrediente = async (e) => {
     e.preventDefault();
     setMensajeError('');
@@ -197,6 +236,15 @@ const InventarioPage = () => {
       Number(ingredienteForm.cantidad_requerida) <= 0
     ) {
       setMensajeError('Elige un producto, un insumo y una cantidad mayor a 0.');
+      return;
+    }
+
+    const insumoValidoSucursal = insumosSucursal.some(
+      (ins) => Number(ins.id_producto) === Number(ingredienteForm.id_insumo)
+    );
+
+    if (!insumoValidoSucursal) {
+      setMensajeError('El ingrediente seleccionado no pertenece a la sucursal activa.');
       return;
     }
 
@@ -234,17 +282,13 @@ const InventarioPage = () => {
     }
   };
 
-  const elaboradosSucursal = elaborados.filter(
-    (elab) => elab.id_sucursal == null || Number(elab.id_sucursal) === Number(sucursalActiva)
-  );
-
   const productoActivoObj = elaboradosSucursal.find(
     (p) => Number(p.id_producto) === Number(productoSeleccionado)
   );
 
   let listaTablaBodega = [
-    ...insumos.map((i) => ({ ...i, tipo: 'INSUMO' })),
-    ...productosReventa.map((r) => ({ ...r, tipo: 'REVENTA' })),
+    ...insumosSucursal.map((i) => ({ ...i, tipo: 'INSUMO' })),
+    ...reventaSucursal.map((r) => ({ ...r, tipo: 'REVENTA' })),
   ];
 
   if (filtroTabla !== 'TODOS') {
@@ -358,7 +402,7 @@ const InventarioPage = () => {
                   className="kafe-input fw-semibold"
                   style={{ width: '175px' }}
                   value={sucursalActiva}
-                  onChange={(e) => setSucursalActiva(Number(e.target.value))}
+                  onChange={(e) => handleCambiarSucursal(Number(e.target.value))}
                 >
                   <option value={1}>01 - Escalón</option>
                   <option value={2}>02 - Santa Elena</option>
@@ -378,7 +422,7 @@ const InventarioPage = () => {
         </Container>
 
         <Container className="mt-2">
-          {/* TARJETA DE 4 INDICADORES CLAVE */}
+          {/* TARJETA DE 4 INDICADORES CLAVE POR SUCURSAL */}
           <Card className="kafe-card mb-4">
             <CardBody className="py-3 px-4">
               <Row className="text-center g-3">
@@ -387,7 +431,7 @@ const InventarioPage = () => {
                     Insumos Base
                   </div>
                   <div className="font-kafe-display fs-2 fw-bold" style={{ color: '#5b1e2d' }}>
-                    {insumos.length}
+                    {insumosSucursal.length}
                   </div>
                 </Col>
                 <Col xs={6} md={3} className="border-end" style={{ borderColor: '#dccab3' }}>
@@ -395,7 +439,7 @@ const InventarioPage = () => {
                     Prod. Reventa
                   </div>
                   <div className="font-kafe-display fs-2 fw-bold" style={{ color: '#5b1e2d' }}>
-                    {productosReventa.length}
+                    {reventaSucursal.length}
                   </div>
                 </Col>
                 <Col xs={6} md={3} className="border-end" style={{ borderColor: '#dccab3' }}>
@@ -514,7 +558,7 @@ const InventarioPage = () => {
                       className="kafe-pill-banner"
                       style={{ fontSize: '0.7rem', padding: '3px 10px' }}
                     >
-                      Bodega
+                      Sucursal 0{sucursalActiva}
                     </span>
                   </div>
 
@@ -580,7 +624,7 @@ const InventarioPage = () => {
                               step="0.0001"
                               min="0"
                               className="kafe-input"
-                              placeholder="0.00"
+                              placeholder="0.0000"
                               value={nuevoInsumo.costo_unitario}
                               onChange={(e) =>
                                 setNuevoInsumo({
@@ -703,7 +747,7 @@ const InventarioPage = () => {
                         <Row className="g-2 align-items-end mb-3">
                           <Col md={6}>
                             <Label for="selectInsumo" className="small fw-bold" style={{ color: '#4a3326' }}>
-                              Ingrediente
+                              Ingrediente (Sucursal 0{sucursalActiva})
                             </Label>
                             <Input
                               id="selectInsumo"
@@ -719,7 +763,7 @@ const InventarioPage = () => {
                               required
                             >
                               <option value="">-- Elegir insumo --</option>
-                              {insumos.map((ins) => (
+                              {insumosSucursal.map((ins) => (
                                 <option key={ins.id_producto} value={ins.id_producto}>
                                   {ins.nombre} ({ins.unidad})
                                 </option>
@@ -792,7 +836,7 @@ const InventarioPage = () => {
                               style={{ borderColor: '#dccab3' }}
                             >
                               {recetaActual.map((item) => {
-                                const infoInsumo = insumos.find(
+                                const infoInsumo = insumosSucursal.find(
                                   (i) => Number(i.id_producto) === Number(item.id_insumo)
                                 );
                                 const nombreMostrar =
@@ -859,7 +903,7 @@ const InventarioPage = () => {
                       3. Existencias en Bodega
                     </h4>
                     <small style={{ color: '#4a3326' }}>
-                      {listaTablaBodega.length} artículos registrados
+                      {listaTablaBodega.length} artículos registrados en Sucursal 0{sucursalActiva}
                     </small>
                   </div>
                 </div>

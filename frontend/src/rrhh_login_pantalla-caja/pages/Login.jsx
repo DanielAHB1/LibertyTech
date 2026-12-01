@@ -5,19 +5,22 @@ import { useSesion } from "../context/SesionContext.jsx";
 import { useNotificaciones } from "../hooks/useNotificaciones.js";
 import { MensajeError } from "../components/Notificaciones.jsx";
 import Campo from "../components/Campo.jsx";
+import { puedeEntrar, rutaInicio } from "../utils/permisos.js";
 
 export default function Login() {
     const { usuario, entrar } = useSesion();
     const avisar = useNotificaciones();
     const navegar = useNavigate();
-    const desde = useLocation().state?.desde || "/caja/apertura";
+    const desde = useLocation().state?.desde;
+    // Va a la pantalla que pidió solo si su rol la permite; si no, a su pantalla de inicio
+    const destino = (u) => (desde && puedeEntrar(u, desde) ? desde : rutaInicio(u));
     const [form, setForm] = useState({ usuario: "", clave: "" });
     const [errores, setErrores] = useState({});
     const [errorGeneral, setErrorGeneral] = useState("");
     const [enviando, setEnviando] = useState(false);
     const [verClave, setVerClave] = useState(false);
 
-    if (usuario) return <Navigate to={desde} replace />;
+    if (usuario) return <Navigate to={destino(usuario)} replace />;
 
     const cambiar = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -34,9 +37,12 @@ export default function Login() {
         try {
             const sesion = await iniciarSesion(form.usuario.trim(), form.clave);
             if (!sesion.usuario) throw new Error("La respuesta del servidor no incluye el usuario.");
+            if (rutaInicio(sesion.usuario) === "/login") {
+                throw new Error("Tu usuario no tiene un rol con acceso al sistema.");
+            }
             entrar(sesion);
             avisar.exito(`Bienvenido, ${sesion.usuario.nombre}`);
-            navegar(desde, { replace: true });
+            navegar(destino(sesion.usuario), { replace: true });
         } catch (error) {
             setErrorGeneral(error.estado === 401 ? "Usuario o contraseña incorrectos." : error.message);
         } finally {
