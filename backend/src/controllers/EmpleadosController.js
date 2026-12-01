@@ -1,451 +1,431 @@
-
 const { getPool, sql } = require('../config/db');
 
 const CARGOS_VALIDOS = ['GERENTE', 'BARISTA', 'CAJERO'];
 
 class ValidationError extends Error {
-    constructor(message) {
-        super(message);
-        this.statusCode = 400;
-    }
+  constructor(message) {
+    super(message);
+    this.statusCode = 400;
+  }
 }
+
+// Valida los datos recibidos al crear o actualizar un empleado.
 
 function validarEmpleado(datos) {
-    const {
-        nombre,
-        apellido,
-        cargo,
-        dui,
-        salario_mensual,
-        id_sucursal
-    } = datos;
+  const {
+    nombre,
+    apellido,
+    cargo,
+    dui,
+    salario_mensual,
+    id_sucursal
+  } = datos || {};
 
-    if (typeof nombre !== 'string' || !nombre.trim()) {
-        throw new ValidationError('El nombre es obligatorio.');
-    }
+  if (typeof nombre !== 'string' || !nombre.trim()) {
+    throw new ValidationError('El nombre es obligatorio.');
+  }
 
-    if (typeof apellido !== 'string' || !apellido.trim()) {
-        throw new ValidationError('El apellido es obligatorio.');
-    }
+  if (typeof apellido !== 'string' || !apellido.trim()) {
+    throw new ValidationError('El apellido es obligatorio.');
+  }
 
-    const cargoNormalizado = String(cargo || '').trim().toUpperCase();
+  const cargoOk = String(cargo || '').trim().toUpperCase();
 
-    if (!CARGOS_VALIDOS.includes(cargoNormalizado)) {
-        throw new ValidationError(
-            'El cargo debe ser GERENTE, BARISTA o CAJERO.'
-        );
-    }
+  if (!CARGOS_VALIDOS.includes(cargoOk)) {
+    throw new ValidationError(
+      'El cargo debe ser GERENTE, BARISTA o CAJERO.'
+    );
+  }
 
-    const duiNormalizado = String(dui || '').trim();
+  const duiOk = String(dui || '').trim();
 
-    if (!/^\d{8}-\d$/.test(duiNormalizado)) {
-        throw new ValidationError(
-            'El DUI debe tener el formato 00000000-0.'
-        );
-    }
+  if (!/^\d{8}-\d$/.test(duiOk)) {
+    throw new ValidationError(
+      'El DUI debe tener el formato 00000000-0.'
+    );
+  }
 
-    const salario = Number(salario_mensual);
+  const salario = Number(salario_mensual);
 
-    if (!Number.isFinite(salario) || salario <= 0) {
-        throw new ValidationError(
-            'El salario mensual debe ser un número mayor a cero.'
-        );
-    }
+  if (!Number.isFinite(salario) || salario <= 0) {
+    throw new ValidationError(
+      'El salario mensual debe ser un número mayor a cero.'
+    );
+  }
 
-    const sucursal = Number(id_sucursal);
+  const sucursal = Number(id_sucursal);
 
-    if (!Number.isInteger(sucursal) || sucursal <= 0) {
-        throw new ValidationError(
-            'La sucursal debe ser un identificador válido.'
-        );
-    }
+  if (!Number.isInteger(sucursal) || sucursal <= 0) {
+    throw new ValidationError(
+      'La sucursal debe ser un identificador válido.'
+    );
+  }
 
-    return {
-        nombre: nombre.trim(),
-        apellido: apellido.trim(),
-        cargo: cargoNormalizado,
-        dui: duiNormalizado,
-        salario_mensual: salario,
-        id_sucursal: sucursal
-    };
+  return {
+    nombre: nombre.trim(),
+    apellido: apellido.trim(),
+    cargo: cargoOk,
+    dui: duiOk,
+    salario_mensual: salario,
+    id_sucursal: sucursal
+  };
 }
 
+// Devuelve los errores de validación o los errores internos.
+
 function responderError(res, error, operacion) {
-    if (error instanceof ValidationError) {
-        return res.status(400).json({
-            ok: false,
-            mensaje: error.message
-        });
-    }
-
-    console.error(`Error en ${operacion}:`, error.message);
-
-    return res.status(500).json({
-        ok: false,
-        mensaje: 'Ocurrió un error interno al procesar la solicitud.'
+  if (error.statusCode === 400) {
+    return res.status(400).json({
+      ok: false,
+      mensaje: error.message
     });
+  }
+
+  console.error(`Error en ${operacion}:`, error);
+
+  return res.status(500).json({
+    ok: false,
+    mensaje: 'Ocurrió un error interno al procesar la solicitud.'
+  });
 }
 
 class EmpleadosController {
 
-    // 1. LISTAR EMPLEADOS
+  // Lista los empleados y muestra su estado.
+  
+  async listar(req, res) {
+    try {
+      const pool = await getPool();
 
-    async listar(req, res) {
-        try {
-            const pool = await getPool();
+      const resultado = await pool.request().query(`
+        SELECT
+          e.id_empleado,
+          e.id_sucursal,
+          s.nombre AS nombre_sucursal,
+          e.nombre,
+          e.apellido,
+          e.cargo,
+          e.dui,
+          e.salario_mensual,
+          e.activo
+        FROM Empleado e
+        INNER JOIN Sucursal s
+          ON e.id_sucursal = s.id_sucursal
+        ORDER BY e.id_empleado
+      `);
 
-            const resultado = await pool.request().query(`
-                SELECT
-                    e.id_empleado,
-                    e.id_sucursal,
-                    s.nombre AS nombre_sucursal,
-                    e.nombre,
-                    e.apellido,
-                    e.cargo,
-                    e.dui,
-                    e.salario_mensual
-                FROM Empleado e
-                INNER JOIN Sucursal s
-                    ON e.id_sucursal = s.id_sucursal
-                ORDER BY e.id_empleado
-            `);
+      return res.status(200).json({
+        ok: true,
+        cantidad: resultado.recordset.length,
+        empleados: resultado.recordset
+      });
 
-            return res.status(200).json({
-                ok: true,
-                cantidad: resultado.recordset.length,
-                empleados: resultado.recordset
-            });
-
-        } catch (error) {
-            return responderError(res, error, 'listar empleados');
-        }
+    } catch (error) {
+      return responderError(res, error, 'listar empleados');
     }
+  }
 
-    // 2. OBTENER EMPLEADO POR ID
+  // Obtiene los datos de un empleado por su ID.
+  
+  async obtenerUno(req, res) {
+    try {
+      const id = Number(req.params.id);
 
-    async obtenerUno(req, res) {
-        try {
-            const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          ok: false,
+          mensaje: 'El ID del empleado no es válido.'
+        });
+      }
 
-            if (!Number.isInteger(id) || id <= 0) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El ID del empleado no es válido.'
-                });
-            }
+      const pool = await getPool();
 
-            const pool = await getPool();
+      const resultado = await pool.request()
+        .input('id', sql.Int, id)
+        .query(`
+          SELECT
+            e.id_empleado,
+            e.id_sucursal,
+            s.nombre AS nombre_sucursal,
+            e.nombre,
+            e.apellido,
+            e.cargo,
+            e.dui,
+            e.salario_mensual,
+            e.activo
+          FROM Empleado e
+          INNER JOIN Sucursal s
+            ON e.id_sucursal = s.id_sucursal
+          WHERE e.id_empleado = @id
+        `);
 
-            const resultado = await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    SELECT
-                        e.id_empleado,
-                        e.id_sucursal,
-                        s.nombre AS nombre_sucursal,
-                        e.nombre,
-                        e.apellido,
-                        e.cargo,
-                        e.dui,
-                        e.salario_mensual
-                    FROM Empleado e
-                    INNER JOIN Sucursal s
-                        ON e.id_sucursal = s.id_sucursal
-                    WHERE e.id_empleado = @id_empleado
-                `);
+      if (!resultado.recordset.length) {
+        return res.status(404).json({
+          ok: false,
+          mensaje: 'El empleado no existe.'
+        });
+      }
 
-            if (resultado.recordset.length === 0) {
-                return res.status(404).json({
-                    ok: false,
-                    mensaje: 'El empleado no existe.'
-                });
-            }
+      return res.status(200).json({
+        ok: true,
+        empleado: resultado.recordset[0]
+      });
 
-            return res.status(200).json({
-                ok: true,
-                empleado: resultado.recordset[0]
-            });
-
-        } catch (error) {
-            return responderError(res, error, 'obtener empleado');
-        }
+    } catch (error) {
+      return responderError(res, error, 'obtener empleado');
     }
+  }
 
-    // 3. CREAR EMPLEADO
+  // Registra un empleado nuevo.
 
-    async crear(req, res) {
-        try {
-            const datos = validarEmpleado(req.body);
+  async crear(req, res) {
+    try {
+      const datos = validarEmpleado(req.body);
+      const pool = await getPool();
 
-            const pool = await getPool();
+      // Comprueba que la sucursal exista.
 
-            const sucursal = await pool.request()
-                .input('id_sucursal', sql.Int, datos.id_sucursal)
-                .query(`
-                    SELECT id_sucursal
-                    FROM Sucursal
-                    WHERE id_sucursal = @id_sucursal
-                `);
+      const sucursal = await pool.request()
+        .input('id_sucursal', sql.Int, datos.id_sucursal)
+        .query(`
+          SELECT id_sucursal
+          FROM Sucursal
+          WHERE id_sucursal = @id_sucursal
+        `);
 
-            if (sucursal.recordset.length === 0) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'La sucursal indicada no existe.'
-                });
-            }
+      if (!sucursal.recordset.length) {
+        return res.status(409).json({
+          ok: false,
+          mensaje: 'La sucursal indicada no existe.'
+        });
+      }
 
-            const duplicado = await pool.request()
-                .input('dui', sql.NVarChar(10), datos.dui)
-                .query(`
-                    SELECT id_empleado
-                    FROM Empleado
-                    WHERE dui = @dui
-                `);
+      // Evita registrar dos empleados con el mismo DUI.
 
-            if (duplicado.recordset.length > 0) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'Ya existe un empleado registrado con ese DUI.'
-                });
-            }
+      const duiExistente = await pool.request()
+        .input('dui', sql.NVarChar(10), datos.dui)
+        .query(`
+          SELECT id_empleado
+          FROM Empleado
+          WHERE dui = @dui
+        `);
 
-            const resultado = await pool.request()
-                .input('id_sucursal', sql.Int, datos.id_sucursal)
-                .input('nombre', sql.NVarChar(100), datos.nombre)
-                .input('apellido', sql.NVarChar(100), datos.apellido)
-                .input('cargo', sql.NVarChar(30), datos.cargo)
-                .input('dui', sql.NVarChar(10), datos.dui)
-                .input(
-                    'salario_mensual',
-                    sql.Decimal(10, 2),
-                    datos.salario_mensual
-                )
-                .query(`
-                    INSERT INTO Empleado (
-                        id_sucursal,
-                        nombre,
-                        apellido,
-                        cargo,
-                        dui,
-                        salario_mensual
-                    )
-                    OUTPUT INSERTED.id_empleado
-                    VALUES (
-                        @id_sucursal,
-                        @nombre,
-                        @apellido,
-                        @cargo,
-                        @dui,
-                        @salario_mensual
-                    )
-                `);
+      if (duiExistente.recordset.length) {
+        return res.status(409).json({
+          ok: false,
+          mensaje: 'Ya existe un empleado registrado con ese DUI.'
+        });
+      }
 
-            return res.status(201).json({
-                ok: true,
-                mensaje: 'Empleado creado correctamente.',
-                id_empleado: resultado.recordset[0].id_empleado
-            });
+      const resultado = await pool.request()
+        .input('id_sucursal', sql.Int, datos.id_sucursal)
+        .input('nombre', sql.NVarChar(100), datos.nombre)
+        .input('apellido', sql.NVarChar(100), datos.apellido)
+        .input('cargo', sql.NVarChar(30), datos.cargo)
+        .input('dui', sql.NVarChar(10), datos.dui)
+        .input('salario', sql.Decimal(10, 2), datos.salario_mensual)
+        .query(`
+          INSERT INTO Empleado (
+            id_sucursal,
+            nombre,
+            apellido,
+            cargo,
+            dui,
+            salario_mensual,
+            activo
+          )
+          OUTPUT INSERTED.id_empleado
+          VALUES (
+            @id_sucursal,
+            @nombre,
+            @apellido,
+            @cargo,
+            @dui,
+            @salario,
+            1
+          )
+        `);
 
-        } catch (error) {
-            if (error.number === 2627 || error.number === 2601) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'Ya existe un empleado registrado con ese DUI.'
-                });
-            }
+      return res.status(201).json({
+        ok: true,
+        mensaje: 'Empleado creado correctamente.',
+        id_empleado: resultado.recordset[0].id_empleado
+      });
 
-            return responderError(res, error, 'crear empleado');
-        }
+    } catch (error) {
+      if (error.number === 2627 || error.number === 2601) {
+        return res.status(409).json({
+          ok: false,
+          mensaje: 'Ya existe un empleado registrado con ese DUI.'
+        });
+      }
+
+      return responderError(res, error, 'crear empleado');
     }
+  }
 
-    // 4. ACTUALIZAR EMPLEADO
+  // Actualiza los datos de un empleado existente.
 
-    async actualizar(req, res) {
-        try {
-            const id = Number(req.params.id);
+  async actualizar(req, res) {
+    try {
+      const id = Number(req.params.id);
 
-            if (!Number.isInteger(id) || id <= 0) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El ID del empleado no es válido.'
-                });
-            }
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          ok: false,
+          mensaje: 'El ID del empleado no es válido.'
+        });
+      }
 
-            const datos = validarEmpleado(req.body);
+      const datos = validarEmpleado(req.body);
+      const pool = await getPool();
 
-            const pool = await getPool();
+      const existe = await pool.request()
+        .input('id', sql.Int, id)
+        .query(`
+          SELECT id_empleado
+          FROM Empleado
+          WHERE id_empleado = @id
+        `);
 
-            const empleado = await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    SELECT id_empleado
-                    FROM Empleado
-                    WHERE id_empleado = @id_empleado
-                `);
+      if (!existe.recordset.length) {
+        return res.status(404).json({
+          ok: false,
+          mensaje: 'El empleado no existe.'
+        });
+      }
 
-            if (empleado.recordset.length === 0) {
-                return res.status(404).json({
-                    ok: false,
-                    mensaje: 'El empleado que deseas actualizar no existe.'
-                });
-            }
+      const sucursal = await pool.request()
+        .input('sucursal', sql.Int, datos.id_sucursal)
+        .query(`
+          SELECT id_sucursal
+          FROM Sucursal
+          WHERE id_sucursal = @sucursal
+        `);
 
-            const sucursal = await pool.request()
-                .input('id_sucursal', sql.Int, datos.id_sucursal)
-                .query(`
-                    SELECT id_sucursal
-                    FROM Sucursal
-                    WHERE id_sucursal = @id_sucursal
-                `);
+      if (!sucursal.recordset.length) {
+        return res.status(409).json({
+          ok: false,
+          mensaje: 'La sucursal indicada no existe.'
+        });
+      }
 
-            if (sucursal.recordset.length === 0) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'La sucursal indicada no existe.'
-                });
-            }
+      const duiDuplicado = await pool.request()
+        .input('dui', sql.NVarChar(10), datos.dui)
+        .input('id', sql.Int, id)
+        .query(`
+          SELECT id_empleado
+          FROM Empleado
+          WHERE dui = @dui
+            AND id_empleado <> @id
+        `);
 
-            const duplicado = await pool.request()
-                .input('dui', sql.NVarChar(10), datos.dui)
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    SELECT id_empleado
-                    FROM Empleado
-                    WHERE dui = @dui
-                    AND id_empleado <> @id_empleado
-                `);
+      if (duiDuplicado.recordset.length) {
+        return res.status(409).json({
+          ok: false,
+          mensaje: 'El DUI pertenece a otro empleado.'
+        });
+      }
 
-            if (duplicado.recordset.length > 0) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'El DUI pertenece a otro empleado.'
-                });
-            }
+      await pool.request()
+        .input('id', sql.Int, id)
+        .input('sucursal', sql.Int, datos.id_sucursal)
+        .input('nombre', sql.NVarChar(100), datos.nombre)
+        .input('apellido', sql.NVarChar(100), datos.apellido)
+        .input('cargo', sql.NVarChar(30), datos.cargo)
+        .input('dui', sql.NVarChar(10), datos.dui)
+        .input('salario', sql.Decimal(10, 2), datos.salario_mensual)
+        .query(`
+          UPDATE Empleado
+          SET
+            id_sucursal = @sucursal,
+            nombre = @nombre,
+            apellido = @apellido,
+            cargo = @cargo,
+            dui = @dui,
+            salario_mensual = @salario
+          WHERE id_empleado = @id
+        `);
 
-            await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .input('id_sucursal', sql.Int, datos.id_sucursal)
-                .input('nombre', sql.NVarChar(100), datos.nombre)
-                .input('apellido', sql.NVarChar(100), datos.apellido)
-                .input('cargo', sql.NVarChar(30), datos.cargo)
-                .input('dui', sql.NVarChar(10), datos.dui)
-                .input(
-                    'salario_mensual',
-                    sql.Decimal(10, 2),
-                    datos.salario_mensual
-                )
-                .query(`
-                    UPDATE Empleado
-                    SET
-                        id_sucursal = @id_sucursal,
-                        nombre = @nombre,
-                        apellido = @apellido,
-                        cargo = @cargo,
-                        dui = @dui,
-                        salario_mensual = @salario_mensual
-                    WHERE id_empleado = @id_empleado
-                `);
+      return res.status(200).json({
+        ok: true,
+        mensaje: 'Empleado actualizado correctamente.'
+      });
 
-            return res.status(200).json({
-                ok: true,
-                mensaje: 'Empleado actualizado correctamente.'
-            });
+    } catch (error) {
+      if (error.number === 2627 || error.number === 2601) {
+        return res.status(409).json({
+          ok: false,
+          mensaje: 'El DUI pertenece a otro empleado.'
+        });
+      }
 
-        } catch (error) {
-            if (error.number === 2627 || error.number === 2601) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'El DUI pertenece a otro empleado.'
-                });
-            }
-
-            return responderError(res, error, 'actualizar empleado');
-        }
+      return responderError(res, error, 'actualizar empleado');
     }
+  }
 
-    // 5. ELIMINAR EMPLEADO
+  // Cambia el estado sin borrar el registro del empleado.
 
-    async eliminar(req, res) {
-        try {
-            const id = Number(req.params.id);
+  async cambiarEstado(req, res) {
+    try {
+      const id = Number(req.params.id);
+      const activo = req.body && req.body.activo;
 
-            if (!Number.isInteger(id) || id <= 0) {
-                return res.status(400).json({
-                    ok: false,
-                    mensaje: 'El ID del empleado no es válido.'
-                });
-            }
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          ok: false,
+          mensaje: 'El ID del empleado no es válido.'
+        });
+      }
 
-            const pool = await getPool();
+      if (typeof activo !== 'boolean') {
+        return res.status(400).json({
+          ok: false,
+          mensaje: 'Debes enviar activo como true o false.'
+        });
+      }
 
-            const empleado = await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    SELECT id_empleado
-                    FROM Empleado
-                    WHERE id_empleado = @id_empleado
-                `);
+      const pool = await getPool();
 
-            if (empleado.recordset.length === 0) {
-                return res.status(404).json({
-                    ok: false,
-                    mensaje: 'El empleado no existe.'
-                });
-            }
+      const resultado = await pool.request()
+        .input('id', sql.Int, id)
+        .input('activo', sql.Bit, activo)
+        .query(`
+          UPDATE Empleado
+          SET activo = @activo
+          WHERE id_empleado = @id;
 
-            const cajas = await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    SELECT TOP 1 id_caja
-                    FROM Caja
-                    WHERE id_empleado = @id_empleado
-                `);
+          SELECT @@ROWCOUNT AS afectados;
+        `);
 
-            if (cajas.recordset.length > 0) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'No se puede eliminar el empleado porque tiene cajas registradas.'
-                });
-            }
+      if (!resultado.recordset[0].afectados) {
+        return res.status(404).json({
+          ok: false,
+          mensaje: 'El empleado no existe.'
+        });
+      }
 
-            const ventas = await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    SELECT TOP 1 id_venta
-                    FROM Venta
-                    WHERE id_empleado = @id_empleado
-                `);
+      return res.status(200).json({
+        ok: true,
+        mensaje: activo ? 'Empleado activado.' : 'Empleado desactivado.',
+        activo
+      });
 
-            if (ventas.recordset.length > 0) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'No se puede eliminar el empleado porque tiene ventas registradas.'
-                });
-            }
-
-            await pool.request()
-                .input('id_empleado', sql.Int, id)
-                .query(`
-                    DELETE FROM Empleado
-                    WHERE id_empleado = @id_empleado
-                `);
-
-            return res.status(200).json({
-                ok: true,
-                mensaje: 'Empleado eliminado correctamente.'
-            });
-
-        } catch (error) {
-            if (error.number === 547) {
-                return res.status(409).json({
-                    ok: false,
-                    mensaje: 'No se puede eliminar el empleado porque tiene registros relacionados.'
-                });
-            }
-
-            return responderError(res, error, 'eliminar empleado');
-        }
+    } catch (error) {
+      return responderError(res, error, 'cambiar estado del empleado');
     }
+  }
+
+  // Mantiene la ruta DELETE, pero desactiva para conservar el historial.
+  
+  async eliminar(req, res) {
+    req.body = {
+      ...(req.body || {}),
+      activo: false
+    };
+
+    return this.cambiarEstado(req, res);
+  }
 }
 
 module.exports = new EmpleadosController();
